@@ -1,1 +1,50 @@
-.idea
+# Node dependencies and caches
+node_modules/
+.npm/
+.pnpm-store/
+.vite/
+.eslintcache
+*.tsbuildinfo
+
+# Frontend build and test output
+/frontend/dist/
+/frontend/dist-ssr/
+coverage/
+.nyc_output/
+
+# Local environment and Docker Compose overrides
+.env
+.env.*
+!.env*.example
+!.env*.sample
+!.env*.template
+.envrc
+.direnv/
+compose.override.yaml
+compose.override.yml
+docker-compose.override.yaml
+docker-compose.override.yml
+
+# Logs and crash reports
+logs/
+*.log
+*.log.*
+hs_err_pid*
+replay_pid*
+*.hprof
+
+# IDEs and editors
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+*.swp
+*.swo
+*~
+
+# Operating system files
+.DS_Store
+._*
+Thumbs.db
+[Dd]esktop.ini

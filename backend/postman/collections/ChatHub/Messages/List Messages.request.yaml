@@ -1,0 +1,12 @@
+$kind: http-request
+url: '{{baseUrl}}/api/conversations/{{conversationId}}/messages?afterSequence=0&size=10'
+method: GET
+queryParams:
+  afterSequence: '0'
+  size: '10'
+auth:
+  credentials:
+    token: '{{tokenB}}'
+  type: bearer
+settings: {}
+order: 1000

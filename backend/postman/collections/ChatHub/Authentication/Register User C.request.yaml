@@ -1,0 +1,13 @@
+$kind: http-request
+url: '{{baseUrl}}/api/auth/register'
+method: POST
+body:
+  type: json
+  content: "{\n  \"displayName\": \"Test User C\",\n  \"email\": \"{{userCEmail}}\",\n  \"password\": \"{{userCPassword}}\"\n}"
+scripts:
+- type: afterResponse
+  language: text/javascript
+  code: "if (pm.response.code === 201) {\n    const { accessToken, userId } = pm.response.json();\n    if (accessToken) pm.environment.set(\"tokenC\", accessToken);\n    if (userId) pm.environment.set(\"userCid\", userId);\n}\n"
+settings: {}
+order: 3000
+description: Use the local environment values userCEmail and userCPassword for this test account.

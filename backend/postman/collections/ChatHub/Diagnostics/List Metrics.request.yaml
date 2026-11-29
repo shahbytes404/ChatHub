@@ -1,0 +1,10 @@
+$kind: http-request
+url: '{{baseUrl}}/actuator/metrics'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: '{{tokenA}}'
+settings: {}
+order: 7000
+description: Available when this endpoint is included in Actuator web exposure.
