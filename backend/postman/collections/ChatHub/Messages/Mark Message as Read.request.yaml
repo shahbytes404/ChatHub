@@ -1,0 +1,13 @@
+$kind: http-request
+url: '{{baseUrl}}/api/conversations/{{conversationId}}/messages/{{messageId}}/receipts'
+method: POST
+body:
+  type: json
+  content: "{\r\n    \"type\": \"READ\"\r\n}"
+auth:
+  credentials:
+    token: '{{tokenB}}'
+  type: bearer
+settings: {}
+order: 4000
+description: Acknowledge a message sent by another participant. Send Message saves the message ID in the active environment.

@@ -1,0 +1,4 @@
+$kind: websocket-message
+contentType: text
+content: "SEND\ndestination:/app/conversations/{{conversationId}}/typing\ncontent-type:application/json\n\n{\"typing\":true}\0"
+order: 4000

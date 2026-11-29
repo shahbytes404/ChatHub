@@ -1,0 +1,12 @@
+$kind: http-request
+url: '{{baseUrl}}/api/safety/blocks'
+method: POST
+body:
+  type: json
+  content: "{\r\n    \"userId\":\"{{userAid}}\"\r\n}"
+auth:
+  credentials:
+    token: '{{tokenB}}'
+  type: bearer
+settings: {}
+order: 1000

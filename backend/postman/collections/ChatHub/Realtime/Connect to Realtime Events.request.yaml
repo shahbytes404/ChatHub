@@ -1,0 +1,5 @@
+$kind: websocket-request
+url: '{{wsUrl}}'
+description: Connect to the WebSocket, send Connect Session, wait for CONNECTED, then send the other STOMP frames. Use the JWT from Log In as User A in the STOMP Authorization header. Every frame ends with a NUL byte. The typing frame requires a conversation ID.
+order: 1000
+messages: ./.resources/Connect to Realtime Events.resources/messages

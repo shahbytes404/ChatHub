@@ -1,0 +1,4 @@
+$kind: websocket-message
+contentType: text
+content: "SEND\ndestination:/app/presence/heartbeat\n\n\0"
+order: 3000

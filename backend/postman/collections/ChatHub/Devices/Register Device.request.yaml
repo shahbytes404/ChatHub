@@ -1,0 +1,13 @@
+$kind: http-request
+url: '{{baseUrl}}/api/devices'
+method: POST
+description: Use WEB, ANDROID, or IOS. Include pushToken for a device with a push registration.
+body:
+  type: json
+  content: "{\n  \"deviceId\": \"postman-web\",\n  \"platform\": \"WEB\"\n}"
+auth:
+  type: bearer
+  credentials:
+    token: '{{tokenA}}'
+settings: {}
+order: 1000

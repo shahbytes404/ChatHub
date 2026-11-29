@@ -1,0 +1,16 @@
+$kind: http-request
+url: '{{baseUrl}}/api/conversations/{{conversationId}}/messages'
+method: POST
+body:
+  type: json
+  content: "{\n  \"clientMessageId\": \"{{$guid}}\",\n  \"content\": \"Hello from ChatHub.\"\n}"
+auth:
+  credentials:
+    token: '{{tokenD}}'
+  type: bearer
+settings: {}
+order: 2000
+scripts:
+- type: afterResponse
+  language: text/javascript
+  code: "if (pm.response.code === 201) {\n    const value = pm.response.json().id;\n    if (value) pm.environment.set(\"messageId\", value);\n}\n"

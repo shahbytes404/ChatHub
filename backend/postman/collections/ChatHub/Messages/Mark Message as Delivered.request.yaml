@@ -1,0 +1,13 @@
+$kind: http-request
+url: '{{baseUrl}}/api/conversations/{{conversationId}}/messages/{{messageId}}/receipts'
+method: POST
+description: Acknowledge a message sent by another participant.
+body:
+  type: json
+  content: "{\n  \"type\": \"DELIVERED\"\n}"
+auth:
+  type: bearer
+  credentials:
+    token: '{{tokenB}}'
+settings: {}
+order: 3000
