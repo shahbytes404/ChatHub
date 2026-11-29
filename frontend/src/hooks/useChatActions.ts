@@ -4,6 +4,7 @@ import type {
   ChatMessage,
   ContactSelection,
   Conversation,
+  ErrorResponse,
   PickerMode,
 } from "../core/models";
 
@@ -40,13 +41,9 @@ export function useChatActions({
       removeConversationMessages(conversation.id);
       removeConversation(conversation.id);
     } catch (requestError) {
-      const apiError = requestError as {
-        error?: {
-          message?: string;
-        };
-      };
+      const apiError = requestError as ErrorResponse;
 
-      onError(apiError.error?.message ?? "Could not delete the conversation.");
+      onError(apiError.message ?? "Could not delete the conversation.");
     }
   };
 
@@ -63,13 +60,9 @@ export function useChatActions({
 
       appendMessage(message);
     } catch (requestError) {
-      const apiError = requestError as {
-        error?: {
-          message?: string;
-        };
-      };
+      const apiError = requestError as ErrorResponse;
 
-      onError(apiError.error?.message ?? "Could not send message.");
+      onError(apiError.message ?? "Could not send message.");
     }
   };
 
@@ -143,13 +136,9 @@ export function useChatActions({
       // Add mode also falls back here if there is no selected conversation.
       await openDirectConversation(selection.user.id);
     } catch (requestError) {
-      const apiError = requestError as {
-        error?: {
-          message?: string;
-        };
-      };
+      const apiError = requestError as ErrorResponse;
 
-      onError(apiError.error?.message ?? "Could not complete that action.");
+      onError(apiError.message ?? "Could not complete that action.");
     }
   };
 
@@ -161,8 +150,8 @@ export function useChatActions({
       upsertConversation(await request);
       return true;
     } catch (requestError) {
-      const apiError = requestError as { error?: { message?: string } };
-      onError(apiError.error?.message ?? fallback);
+      const apiError = requestError as ErrorResponse;
+      onError(apiError.message ?? fallback);
       return false;
     }
   };

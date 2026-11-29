@@ -5,6 +5,7 @@ import type {
   AuthResponse,
   ChatMessage,
   Conversation,
+  ErrorResponse,
   MessagePage,
   UserSummary,
 } from "./models";
@@ -54,7 +55,7 @@ class ChatApi {
     return (await response.json()) as T;
   }
 
-  private async readError(response: Response) {
+  private async readError(response: Response): Promise<ErrorResponse> {
     try {
       const payload = await response.json();
       return {

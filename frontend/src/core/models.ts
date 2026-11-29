@@ -17,6 +17,12 @@ export interface AuthResponse {
   email: string;
 }
 
+export interface ErrorResponse {
+  status: number;
+  error?: string | null;
+  message?: string;
+}
+
 export type SidebarMode = "chats" | "search";
 
 export interface Member {
