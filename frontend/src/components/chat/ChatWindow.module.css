@@ -84,3 +84,26 @@
   color: white;
   border-radius: 14px;
 }
+
+@media (max-width: 860px) {
+  .chatPane,
+  .chatEmpty {
+    border-radius: 16px;
+  }
+
+  .chatHeader,
+  .composer {
+    flex-shrink: 0;
+    padding: 6px 10px;
+  }
+
+  .chatName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .composer {
+    grid-template-columns: minmax(0, 1fr) 46px;
+  }
+}

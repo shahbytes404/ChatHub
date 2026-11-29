@@ -125,3 +125,43 @@
 .deleteMenuItemDanger {
   color: #b42318;
 }
+
+@media (max-width: 860px) {
+  .sidebar {
+    height: auto;
+    max-height: min(25vh, 220px);
+    max-height: min(25dvh, 220px);
+    grid-template-rows: auto minmax(0, 1fr);
+    border-radius: 16px;
+  }
+
+  .sidebarHeader {
+    padding: 6px 12px;
+  }
+
+  .sidebarHeader p {
+    font-size: 13px;
+  }
+
+  .conversationList {
+    padding: 4px;
+    overscroll-behavior-y: contain;
+  }
+
+  .conversationRow {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    padding: 4px 8px;
+    gap: 8px;
+    border-radius: 12px;
+  }
+
+  .conversationRow :global(.avatar) {
+    width: 34px;
+    height: 34px;
+  }
+
+  .conversationTime {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
