@@ -1,0 +1,9 @@
+$kind: http-request
+url: '{{baseUrl}}/api/safety/blocks/{{userAid}}'
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: '{{tokenB}}'
+settings: {}
+order: 3000

@@ -1,0 +1,6 @@
+$kind: http-request
+url: '{{baseUrl}}/actuator/info'
+method: GET
+settings: {}
+order: 6000
+description: Available when the info endpoint is included in Actuator web exposure.

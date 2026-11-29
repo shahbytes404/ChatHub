@@ -1,0 +1,12 @@
+$kind: http-request
+url: '{{baseUrl}}/api/messages/search?q=hello&size=50'
+method: GET
+queryParams:
+  q: hello
+  size: '50'
+auth:
+  type: bearer
+  credentials:
+    token: '{{tokenA}}'
+settings: {}
+order: 5000

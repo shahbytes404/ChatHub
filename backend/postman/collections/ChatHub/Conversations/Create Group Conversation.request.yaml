@@ -1,0 +1,17 @@
+$kind: http-request
+url: '{{baseUrl}}/api/conversations'
+method: POST
+body:
+  type: json
+  content: "{\n  \"type\": \"GROUP\",\n  \"title\": \"ChatHub Test Group\",\n  \"memberIds\": [\n    \"{{userBid}}\",\n    \"{{userCid}}\",\n    \"{{userDid}}\"\n  ]\n}"
+auth:
+  credentials:
+    token: '{{tokenA}}'
+  type: bearer
+scripts:
+- type: afterResponse
+  code: "const response = pm.response.json();\r\npm.environment.set(\"conversationId\", response.id);\r\n"
+  language: text/javascript
+settings: {}
+order: 2000
+description: Use User A as the owner. Register or log in as users B, C, and D to populate the member IDs.

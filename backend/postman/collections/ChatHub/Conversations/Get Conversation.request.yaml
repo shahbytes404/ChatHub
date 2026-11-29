@@ -1,0 +1,9 @@
+$kind: http-request
+url: '{{baseUrl}}/api/conversations/{{conversationId}}'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: '{{tokenA}}'
+settings: {}
+order: 4000

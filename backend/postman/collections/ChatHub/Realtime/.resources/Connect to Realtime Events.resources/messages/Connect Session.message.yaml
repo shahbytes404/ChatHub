@@ -1,0 +1,4 @@
+$kind: websocket-message
+contentType: text
+content: "CONNECT\naccept-version:1.2\nhost:localhost\nAuthorization:Bearer {{tokenA}}\nheart-beat:0,0\n\n\0"
+order: 1000

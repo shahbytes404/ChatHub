@@ -1,0 +1,11 @@
+$kind: http-request
+url: '{{baseUrl}}/api/users?q='
+method: GET
+queryParams:
+  q: ''
+auth:
+  type: bearer
+  credentials:
+    token: '{{tokenA}}'
+settings: {}
+order: 1000

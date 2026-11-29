@@ -1,0 +1,6 @@
+$kind: http-request
+url: '{{baseUrl}}/test/realtime/{{userAid}}'
+method: POST
+description: Send a local Redis test event to User A. Subscribe to Realtime Events as that user to see the event.
+settings: {}
+order: 1000

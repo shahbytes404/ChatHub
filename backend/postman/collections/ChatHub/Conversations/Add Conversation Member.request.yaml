@@ -1,0 +1,13 @@
+$kind: http-request
+url: '{{baseUrl}}/api/conversations/{{conversationId}}/members'
+method: POST
+description: Log in as User E to populate userEid before adding that user to the group.
+body:
+  type: json
+  content: "{\n  \"userId\": \"{{userEid}}\",\n  \"role\": \"MEMBER\"\n}"
+auth:
+  type: bearer
+  credentials:
+    token: '{{tokenA}}'
+settings: {}
+order: 6000

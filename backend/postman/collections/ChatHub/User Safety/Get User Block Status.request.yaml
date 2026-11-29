@@ -1,0 +1,9 @@
+$kind: http-request
+url: '{{baseUrl}}/api/safety/blocks/{{userAid}}'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: '{{tokenB}}'
+settings: {}
+order: 2000

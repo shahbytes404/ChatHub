@@ -1,0 +1,4 @@
+$kind: websocket-message
+contentType: text
+content: "SUBSCRIBE\nid:chathub-events\ndestination:/user/queue/events\nack:auto\n\n\0"
+order: 2000

@@ -1,0 +1,13 @@
+$kind: http-request
+url: '{{baseUrl}}/api/conversations/{{conversationId}}'
+method: PATCH
+description: Use a group conversation and an account that can manage it.
+body:
+  type: json
+  content: "{\n  \"title\": \"Updated Test Group\"\n}"
+auth:
+  type: bearer
+  credentials:
+    token: '{{tokenA}}'
+settings: {}
+order: 5000

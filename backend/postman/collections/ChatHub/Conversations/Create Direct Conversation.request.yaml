@@ -1,0 +1,16 @@
+$kind: http-request
+url: '{{baseUrl}}/api/conversations'
+method: POST
+body:
+  type: json
+  content: "{\n  \"type\": \"DIRECT\",\n  \"memberIds\": [\n    \"{{userBid}}\"\n  ]\n}"
+auth:
+  type: bearer
+  credentials:
+    token: '{{tokenA}}'
+settings: {}
+scripts:
+- type: afterResponse
+  language: text/javascript
+  code: "if (pm.response.code === 201) {\n    const value = pm.response.json().id;\n    if (value) pm.environment.set(\"conversationId\", value);\n}\n"
+order: 1000

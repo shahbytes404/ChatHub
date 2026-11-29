@@ -1,0 +1,12 @@
+$kind: http-request
+url: '{{baseUrl}}/api/conversations/{{conversationId}}?permanent=false'
+method: DELETE
+queryParams:
+  permanent: 'false'
+auth:
+  type: bearer
+  credentials:
+    token: '{{tokenA}}'
+settings: {}
+order: 8000
+description: Remove the conversation for the current user. Set permanent to true only when intentionally testing permanent group deletion.

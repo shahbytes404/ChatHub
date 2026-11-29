@@ -1,0 +1,9 @@
+$kind: http-request
+url: '{{baseUrl}}/api/conversations/{{conversationId}}/members/{{userEid}}'
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: '{{tokenA}}'
+settings: {}
+order: 7000
