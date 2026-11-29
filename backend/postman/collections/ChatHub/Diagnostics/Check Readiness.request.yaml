@@ -1,0 +1,10 @@
+$kind: http-request
+url: '{{baseUrl}}/actuator/health/readiness'
+method: GET
+settings: {}
+order: 5000
+auth:
+  type: bearer
+  credentials:
+    token: '{{tokenA}}'
+description: Available when this health probe is enabled in the local backend.

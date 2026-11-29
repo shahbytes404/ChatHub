@@ -1,0 +1,9 @@
+$kind: http-request
+url: '{{baseUrl}}/actuator/health'
+method: GET
+settings: {}
+order: 3000
+auth:
+  type: bearer
+  credentials:
+    token: '{{tokenA}}'
