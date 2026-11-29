@@ -153,9 +153,37 @@ export function useChatActions({
     }
   };
 
+  const applyGroupUpdate = async (
+    request: Promise<Conversation>,
+    fallback: string,
+  ) => {
+    try {
+      upsertConversation(await request);
+      return true;
+    } catch (requestError) {
+      const apiError = requestError as { error?: { message?: string } };
+      onError(apiError.error?.message ?? fallback);
+      return false;
+    }
+  };
+
+  const renameGroup = (conversationId: string, title: string | null) =>
+    applyGroupUpdate(
+      chatApi.renameGroup(conversationId, title),
+      "Could not rename the group.",
+    );
+
+  const removeGroupMember = (conversationId: string, userId: string) =>
+    applyGroupUpdate(
+      chatApi.removeMember(conversationId, userId),
+      "Could not remove the group member.",
+    );
+
   return {
     sendMessage,
     deleteConversation,
     handlePickedUser,
+    renameGroup,
+    removeGroupMember,
   };
 }

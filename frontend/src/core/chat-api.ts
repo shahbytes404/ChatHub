@@ -126,6 +126,20 @@ class ChatApi {
     });
   }
 
+  renameGroup(conversationId: string, title: string | null) {
+    return this.request<Conversation>(`/conversations/${conversationId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ title }),
+    });
+  }
+
+  removeMember(conversationId: string, userId: string) {
+    return this.request<Conversation>(
+      `/conversations/${conversationId}/members/${userId}`,
+      { method: "DELETE" },
+    );
+  }
+
   addMember(
     conversationId: string,
     userId: string,

@@ -99,6 +99,8 @@ export function ChatWorkspace({
     sendMessage,
     deleteConversation,
     handlePickedUser: executePickedUser,
+    renameGroup,
+    removeGroupMember,
   } = useChatActions({
     currentUserId,
     selectedConversation,
@@ -208,6 +210,12 @@ export function ChatWorkspace({
           onSendMessage={(content) => {
             void sendMessage(content);
           }}
+          onAddPeople={() => {
+            setPickerMode("add");
+            setShowContactPicker(true);
+          }}
+          onRenameGroup={renameGroup}
+          onRemoveGroupMember={removeGroupMember}
         />
       </section>
 

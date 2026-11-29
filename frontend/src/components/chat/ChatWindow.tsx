@@ -1,8 +1,10 @@
 import { Send, Users } from "lucide-react";
+import { CONVERSATION_TYPES } from "../../core/constants";
 import type { ChatMessage, Conversation } from "../../core/models";
 import { useMemo, useState } from "react";
 import { getConversationTitle } from "../../utils/conversation-utils";
 import { MessageFeed } from "./MessageFeed";
+import { GroupToolbar } from "./groups/GroupToolbar";
 import type { SubmitEvent } from "react";
 import styles from "./ChatWindow.module.css";
 
@@ -11,6 +13,9 @@ interface ChatWindowProps {
   messages: ChatMessage[];
   currentUserId?: string;
   onSendMessage: (content: string) => void;
+  onAddPeople: () => void;
+  onRenameGroup: (conversationId: string, title: string | null) => Promise<boolean>;
+  onRemoveGroupMember: (conversationId: string, userId: string) => Promise<boolean>;
 }
 
 export function ChatWindow({
@@ -18,6 +23,9 @@ export function ChatWindow({
   messages,
   currentUserId,
   onSendMessage,
+  onAddPeople,
+  onRenameGroup,
+  onRemoveGroupMember,
 }: ChatWindowProps) {
   const [draft, setDraft] = useState("");
 
@@ -48,18 +56,34 @@ export function ChatWindow({
     );
   }
 
+  const headerTitle = (
+    <div className={styles.chatTitle}>
+      <span className="avatar large">
+        {title.slice(0, 1).toUpperCase() || "C"}
+      </span>
+      <div className={styles.chatTitleCopy}>
+        <h2 className={styles.chatName}>{title}</h2>
+      </div>
+    </div>
+  );
+
   return (
     <section className={styles.chatPane}>
-      <header className={styles.chatHeader}>
-        <div className={styles.chatTitle}>
-          <span className="avatar large">
-            {title.slice(0, 1).toUpperCase() || "C"}
-          </span>
-          <div className={styles.chatTitleCopy}>
-            <h2 className={styles.chatName}>{title}</h2>
-          </div>
-        </div>
-      </header>
+      {conversation.type === CONVERSATION_TYPES.GROUP ? (
+        <GroupToolbar
+          key={conversation.id}
+          headerClassName={styles.chatHeader}
+          conversation={conversation}
+          currentUserId={currentUserId}
+          onAddPeople={onAddPeople}
+          onRename={(title) => onRenameGroup(conversation.id, title)}
+          onRemoveMember={(userId) => onRemoveGroupMember(conversation.id, userId)}
+        >
+          {headerTitle}
+        </GroupToolbar>
+      ) : (
+        <header className={styles.chatHeader}>{headerTitle}</header>
+      )}
 
       <MessageFeed
         conversation={conversation}

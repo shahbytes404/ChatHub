@@ -70,7 +70,7 @@ export function ContactPicker({
             <p className="muted">
               {mode === "direct"
                 ? "Pick someone to start a direct conversation."
-                : "Adding a person turns a direct chat into a group."}
+                : "Pick someone to add to the conversation."}
             </p>
           </div>
           <button
