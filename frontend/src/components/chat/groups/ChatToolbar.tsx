@@ -1,28 +1,33 @@
-import { Info, Pencil, Trash2, UserPlus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Ban, Info, Pencil, Trash2, UserPlus } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
 import { MEMBER_ROLES } from "../../../core/constants";
 import type { Conversation } from "../../../core/models";
-import styles from "./GroupToolbar.module.css";
+import styles from "./ChatToolbar.module.css";
+import { getOtherMember } from "../../../utils/conversation-utils";
 
-interface GroupToolbarProps {
+interface ChatToolbarProps {
   children: ReactNode;
-  headerClassName: string;
   conversation: Conversation;
   currentUserId?: string;
   onAddPeople: () => void;
   onRename: (title: string | null) => Promise<boolean>;
   onRemoveMember: (userId: string) => Promise<boolean>;
+  onBlockUser: (userId: string) => void;
+  onUnblockUser: (userId: string) => void;
+  blockedByMe: boolean;
 }
 
-export function GroupToolbar({
+export function ChatToolbar({
   children,
-  headerClassName,
   conversation,
   currentUserId,
   onAddPeople,
   onRename,
   onRemoveMember,
-}: GroupToolbarProps) {
+  onBlockUser,
+  onUnblockUser,
+  blockedByMe,
+}: ChatToolbarProps) {
   const [activePanel, setActivePanel] = useState<"info" | "title" | null>(null);
   const [titleDraft, setTitleDraft] = useState("");
   const [updating, setUpdating] = useState(false);
@@ -43,44 +48,89 @@ export function GroupToolbar({
     }
   };
 
+  const otherMember = useMemo(
+    () => getOtherMember(conversation, currentUserId),
+    [conversation, currentUserId],
+  );
+
+  const canAddPeople = useMemo(() => {
+    if (!conversation) {
+      return false;
+    }
+    if (conversation.type === "DIRECT") {
+      return true;
+    }
+    return canManageGroup;
+  }, [canManageGroup, conversation]);
+
+  const groupToolbar = () => (
+    <>
+      <button
+        className={`icon-button ${showGroupInfo ? "active" : ""}`}
+        type="button"
+        title="Group info"
+        aria-expanded={showGroupInfo}
+        disabled={updating}
+        onClick={() => setActivePanel(showGroupInfo ? null : "info")}>
+        <Info size={20} />
+      </button>
+      {canManageGroup ? (
+        <button
+          className={`icon-button ${showTitleEditor ? "active" : ""}`}
+          type="button"
+          title="Edit group title"
+          aria-expanded={showTitleEditor}
+          disabled={updating}
+          onClick={() => {
+            setTitleDraft(title ?? "");
+            setActivePanel(showTitleEditor ? null : "title");
+          }}>
+          <Pencil size={20} />
+        </button>
+      ) : null}
+    </>
+  );
+
+  const directToolbar = () => (
+    <>
+      {otherMember ? (
+        blockedByMe ? (
+          <button
+            className="icon-button"
+            type="button"
+            title="Unblock user"
+            onClick={() => onUnblockUser(otherMember.userId)}>
+            <Ban size={20} />
+          </button>
+        ) : (
+          <button
+            className="icon-button danger"
+            type="button"
+            title="Block user"
+            onClick={() => onBlockUser(otherMember.userId)}>
+            <Ban size={20} />
+          </button>
+        )
+      ) : null}
+    </>
+  );
+
   return (
     <>
-      <header className={headerClassName}>
+      <header className={styles.chatHeader}>
         {children}
-        <div className={styles.toolbar} role="group" aria-label="Group actions">
-          <button
-            className={`icon-button ${showGroupInfo ? "active" : ""}`}
-            type="button"
-            title="Group info"
-            aria-expanded={showGroupInfo}
-            disabled={updating}
-            onClick={() => setActivePanel(showGroupInfo ? null : "info")}>
-            <Info size={20} />
-          </button>
-          {canManageGroup ? (
-            <>
-              <button
-                className={`icon-button ${showTitleEditor ? "active" : ""}`}
-                type="button"
-                title="Edit group title"
-                aria-expanded={showTitleEditor}
-                disabled={updating}
-                onClick={() => {
-                  setTitleDraft(title ?? "");
-                  setActivePanel(showTitleEditor ? null : "title");
-                }}>
-                <Pencil size={20} />
-              </button>
-              <button
-                className="icon-button"
-                type="button"
-                title="Add people"
-                disabled={updating}
-                onClick={onAddPeople}>
-                <UserPlus size={20} />
-              </button>
-            </>
+
+        <div className={styles.toolbar}>
+          {canAddPeople ? (
+            <button
+              className="icon-button"
+              type="button"
+              title="Add people"
+              onClick={onAddPeople}>
+              <UserPlus size={20} />
+            </button>
           ) : null}
+          {conversation.type === "GROUP" ? groupToolbar() : directToolbar()}
         </div>
       </header>
 
@@ -143,6 +193,12 @@ export function GroupToolbar({
             {updating ? "Saving…" : "Save"}
           </button>
         </form>
+      ) : null}
+
+      {conversation.type === "DIRECT" && blockedByMe ? (
+        <section className={styles.blockNotice} aria-live="polite">
+          You blocked this user. Unblock to send messages.
+        </section>
       ) : null}
     </>
   );

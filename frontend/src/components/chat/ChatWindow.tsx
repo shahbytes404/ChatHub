@@ -4,7 +4,7 @@ import type { ChatMessage, Conversation } from "../../core/models";
 import { useMemo, useState } from "react";
 import { getConversationTitle } from "../../utils/conversation-utils";
 import { MessageFeed } from "./MessageFeed";
-import { GroupToolbar } from "./groups/GroupToolbar";
+import { ChatToolbar } from "./groups/ChatToolbar";
 import type { SubmitEvent } from "react";
 import styles from "./ChatWindow.module.css";
 
@@ -14,8 +14,17 @@ interface ChatWindowProps {
   currentUserId?: string;
   onSendMessage: (content: string) => void;
   onAddPeople: () => void;
-  onRenameGroup: (conversationId: string, title: string | null) => Promise<boolean>;
-  onRemoveGroupMember: (conversationId: string, userId: string) => Promise<boolean>;
+  onRenameGroup: (
+    conversationId: string,
+    title: string | null,
+  ) => Promise<boolean>;
+  onRemoveGroupMember: (
+    conversationId: string,
+    userId: string,
+  ) => Promise<boolean>;
+  onBlockUser: (userId: string) => void;
+  onUnblockUser: (userId: string) => void;
+  blockedByMe: boolean;
 }
 
 export function ChatWindow({
@@ -26,6 +35,9 @@ export function ChatWindow({
   onAddPeople,
   onRenameGroup,
   onRemoveGroupMember,
+  onBlockUser,
+  onUnblockUser,
+  blockedByMe,
 }: ChatWindowProps) {
   const [draft, setDraft] = useState("");
 
@@ -36,10 +48,13 @@ export function ChatWindow({
     return getConversationTitle(conversation, currentUserId);
   }, [conversation, currentUserId]);
 
+  const canSendMessages =
+    !!conversation && !(conversation.type === "DIRECT" && blockedByMe);
+
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const content = draft.trim();
-    if (!content) {
+    if (!content || !canSendMessages) {
       return;
     }
     onSendMessage(content);
@@ -69,21 +84,20 @@ export function ChatWindow({
 
   return (
     <section className={styles.chatPane}>
-      {conversation.type === CONVERSATION_TYPES.GROUP ? (
-        <GroupToolbar
-          key={conversation.id}
-          headerClassName={styles.chatHeader}
-          conversation={conversation}
-          currentUserId={currentUserId}
-          onAddPeople={onAddPeople}
-          onRename={(title) => onRenameGroup(conversation.id, title)}
-          onRemoveMember={(userId) => onRemoveGroupMember(conversation.id, userId)}
-        >
-          {headerTitle}
-        </GroupToolbar>
-      ) : (
-        <header className={styles.chatHeader}>{headerTitle}</header>
-      )}
+      <ChatToolbar
+        key={conversation.id}
+        conversation={conversation}
+        currentUserId={currentUserId}
+        onAddPeople={onAddPeople}
+        onRename={(title) => onRenameGroup(conversation.id, title)}
+        onRemoveMember={(userId) =>
+          onRemoveGroupMember(conversation.id, userId)
+        }
+        onBlockUser={onBlockUser}
+        onUnblockUser={onUnblockUser}
+        blockedByMe={blockedByMe}>
+        {headerTitle}
+      </ChatToolbar>
 
       <MessageFeed
         conversation={conversation}
@@ -97,6 +111,7 @@ export function ChatWindow({
           rows={1}
           placeholder="Message"
           value={draft}
+          disabled={!canSendMessages}
           onChange={(event) => {
             const value = event.target.value;
             setDraft(value);
@@ -104,7 +119,7 @@ export function ChatWindow({
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
-              if (draft.trim()) {
+              if (draft.trim() && canSendMessages) {
                 onSendMessage(draft.trim());
                 setDraft("");
               }
@@ -115,7 +130,7 @@ export function ChatWindow({
           className={styles.sendButton}
           type="submit"
           title="Send message"
-          disabled={!draft.trim()}>
+          disabled={!draft.trim() || !canSendMessages}>
           <Send size={20} />
         </button>
       </form>

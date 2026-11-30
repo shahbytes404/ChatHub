@@ -3,6 +3,7 @@ import { appConfig } from "./config";
 import type { ConversationType, MemberRole } from "./constants";
 import type {
   AuthResponse,
+  BlockStatus,
   ChatMessage,
   Conversation,
   ErrorResponse,
@@ -157,6 +158,23 @@ class ChatApi {
 
   users(query = "") {
     return this.request<UserSummary[]>("/users", { query: { q: query } });
+  }
+
+  blockUser(userId: string) {
+    return this.request<void>("/safety/blocks", {
+      method: "POST",
+      body: JSON.stringify({ userId }),
+    });
+  }
+
+  unblockUser(userId: string) {
+    return this.request<void>(`/safety/blocks/${userId}`, {
+      method: "DELETE",
+    });
+  }
+
+  blockStatus(userId: string) {
+    return this.request<BlockStatus>(`/safety/blocks/${userId}`);
   }
 }
 

@@ -70,3 +70,26 @@ export function calculateUnreadCount(
     .filter((message) => message.sequenceNumber > myself.lastReadSequence)
     .length;
 }
+
+export function getOtherMember(
+  conversation: Conversation | null | undefined,
+  currentUserId: string | undefined,
+) {
+  if (!conversation || conversation.type !== "DIRECT" || !currentUserId) {
+    return undefined;
+  }
+
+  return conversation.members.find((member) => member.userId !== currentUserId);
+}
+
+export function isConversationBlocked(
+  conversation: Conversation | null,
+  currentUserId: string | undefined,
+  blockedByUserId: Record<string, boolean>,
+): boolean {
+  const otherUserId = conversation
+    ? getOtherMember(conversation, currentUserId)?.userId
+    : undefined;
+
+  return otherUserId ? !!blockedByUserId[otherUserId] : false;
+}

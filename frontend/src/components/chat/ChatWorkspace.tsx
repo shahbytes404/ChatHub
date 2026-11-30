@@ -17,6 +17,8 @@ import { useUnreadMessages } from "../../hooks/useUnreadMessages";
 import { useChatActions } from "../../hooks/useChatActions";
 import { MEMBER_ROLES } from "../../core/constants";
 import { ContactPicker } from "./ContactPicker";
+import { useBlockStatus } from "../../hooks/useBlockStatus";
+import { isConversationBlocked } from "../../utils/conversation-utils";
 
 interface ChatWorkspaceProps {
   session: AuthResponse;
@@ -57,6 +59,13 @@ export function ChatWorkspace({
   } = useConversations({ currentUserId, onError: setError });
 
   const {
+    blockedByUserId,
+    loadBlockStatus,
+    updateBlockedState,
+    clearBlockStatus,
+  } = useBlockStatus(currentUserId);
+
+  const {
     unreadByConversation,
     setUnreadByConversation,
     clearUnread,
@@ -85,6 +94,7 @@ export function ChatWorkspace({
     currentUserId,
     setSelectedConversationId,
     loadMessages,
+    loadBlockStatus,
   });
 
   const selectedConversation = useMemo(
@@ -101,6 +111,8 @@ export function ChatWorkspace({
     handlePickedUser: executePickedUser,
     renameGroup,
     removeGroupMember,
+    blockUser,
+    unblockUser,
   } = useChatActions({
     currentUserId,
     selectedConversation,
@@ -108,6 +120,7 @@ export function ChatWorkspace({
     upsertConversation: upsertConversations,
     selectConversation,
     appendMessage,
+    onBlockedStateChange: updateBlockedState,
     removeConversation,
     removeConversationMessages,
     onError: setError,
@@ -216,6 +229,17 @@ export function ChatWorkspace({
           }}
           onRenameGroup={renameGroup}
           onRemoveGroupMember={removeGroupMember}
+          onBlockUser={(userId) => {
+            void blockUser(userId);
+          }}
+          onUnblockUser={(userId) => {
+            void unblockUser(userId);
+          }}
+          blockedByMe={isConversationBlocked(
+            selectedConversation,
+            currentUserId,
+            blockedByUserId,
+          )}
         />
       </section>
 

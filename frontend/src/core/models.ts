@@ -88,3 +88,7 @@ export interface ContactSelection {
   user: UserSummary;
   role?: MemberRole;
 }
+
+export interface BlockStatus {
+  blockedByMe: boolean;
+}

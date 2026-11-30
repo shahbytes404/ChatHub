@@ -17,6 +17,7 @@ interface UseChatActionsOptions {
   selectConversation: (conversation: Conversation) => void;
   conversations: Conversation[];
   upsertConversation: (conversation: Conversation) => void;
+  onBlockedStateChange: (userId: string, blocked: boolean) => void;
   onError: (message: string) => void;
 }
 
@@ -29,6 +30,7 @@ export function useChatActions({
   appendMessage,
   removeConversation,
   removeConversationMessages,
+  onBlockedStateChange,
   onError,
 }: UseChatActionsOptions) {
   const deleteConversation = async (
@@ -168,11 +170,35 @@ export function useChatActions({
       "Could not remove the group member.",
     );
 
+  const blockUser = async (userId: string) => {
+    try {
+      await chatApi.blockUser(userId);
+      onBlockedStateChange(userId, true);
+    } catch (requestError) {
+      const apiError = requestError as ErrorResponse;
+
+      onError(apiError.message ?? "Could not block that user.");
+    }
+  };
+
+  const unblockUser = async (userId: string) => {
+    try {
+      await chatApi.unblockUser(userId);
+      onBlockedStateChange(userId, false);
+    } catch (requestError) {
+      const apiError = requestError as ErrorResponse;
+
+      onError(apiError.message ?? "Could not unblock that user.");
+    }
+  };
+
   return {
     sendMessage,
     deleteConversation,
     handlePickedUser,
     renameGroup,
     removeGroupMember,
+    blockUser,
+    unblockUser,
   };
 }

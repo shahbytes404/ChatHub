@@ -55,3 +55,27 @@
 .saveButton {
   color: var(--text);
 }
+
+.blockNotice {
+  padding: 10px 16px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border-bottom: 1px solid var(--warning-line);
+  font-size: 13px;
+}
+
+.chatHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+@media (max-width: 860px) {
+  .chatHeader {
+    flex-shrink: 0;
+    padding: 6px 10px;
+  }
+}
