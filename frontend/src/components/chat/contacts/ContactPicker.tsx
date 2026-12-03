@@ -3,12 +3,12 @@ import type {
   ContactSelection,
   PickerMode,
   UserSummary,
-} from "../../core/models";
+} from "../../../core/models";
 
 import styles from "./ContactPicker.module.css";
 import { useEffect, useState } from "react";
-import { MEMBER_ROLES, type MemberRole } from "../../core/constants";
-import { chatApi } from "../../core/chat-api";
+import { MEMBER_ROLES, type MemberRole } from "../../../core/constants";
+import { chatApi } from "../../../core/chat-api";
 
 interface ContactPickerProps {
   mode: PickerMode;

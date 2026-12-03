@@ -1,0 +1,6 @@
+.searchResultMark :global(mark) {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: rgba(37, 211, 102, 0.24);
+  color: var(--text);
+}

@@ -1,32 +1,56 @@
 import { Users } from "lucide-react";
-import type { ChatMessage, Conversation } from "../../core/models";
-import { formatShortTime, randomColor } from "../../utils/utils";
-import { receiptGlyph, receiptStateForMessage } from "../../utils/message-utils";
+import type { ChatMessage, Conversation } from "../../../core/models";
+import { formatShortTime, randomColor } from "../../../utils/utils";
+import {
+  receiptGlyph,
+  receiptStateForMessage,
+} from "../../../utils/message-utils";
 import styles from "./MessageFeed.module.css";
+import { useEffect, useRef } from "react";
 
 interface MessageFeedProps {
   conversation: Conversation;
   messages: ChatMessage[];
   currentUserId?: string;
+  focusMessageId: string | null;
 }
 
 export function MessageFeed({
   conversation,
   messages,
   currentUserId,
+  focusMessageId,
 }: MessageFeedProps) {
+  const feedRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!focusMessageId) {
+      return;
+    }
+
+    const feed = feedRef.current;
+    const target = feed?.querySelector<HTMLElement>(
+      `[data-message-id="${focusMessageId}"]`,
+    );
+    target?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [focusMessageId]);
+
   return (
-    <div className={styles.messageFeed}>
+    <div className={styles.messageFeed} ref={feedRef}>
       {messages.length ? (
         messages.map((message) =>
           message.type === "SYSTEM" ? (
-            <article key={message.id} className={styles.systemBubble}>
+            <article
+              key={message.id}
+              className={styles.systemBubble}
+              data-message-id={message.id}>
               <span>{message.content}</span>
             </article>
           ) : (
             <article
               key={message.id}
-              className={`${styles.messageBubble} ${message.senderId === currentUserId ? styles.messageBubbleMine : ""}`}>
+              className={`${styles.messageBubble} ${message.senderId === currentUserId ? styles.messageBubbleMine : ""}`}
+              data-message-id={message.id}>
               {conversation.type === "GROUP" &&
               message.senderId !== currentUserId ? (
                 <div
@@ -43,8 +67,7 @@ export function MessageFeed({
                 {message.senderId === currentUserId ? (
                   <span
                     className={`${styles.receipt} ${
-                      receiptStateForMessage(message, currentUserId) ===
-                      "READ"
+                      receiptStateForMessage(message, currentUserId) === "READ"
                         ? styles.receiptRead
                         : ""
                     }`}>

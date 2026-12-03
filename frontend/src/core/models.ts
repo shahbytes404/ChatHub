@@ -92,3 +92,12 @@ export interface ContactSelection {
 export interface BlockStatus {
   blockedByMe: boolean;
 }
+
+export interface MessageSearchResult {
+  messageId: string;
+  conversationId: string;
+  senderId: string;
+  content: string;
+  createdAt: string;
+  sequenceNumber: number;
+}

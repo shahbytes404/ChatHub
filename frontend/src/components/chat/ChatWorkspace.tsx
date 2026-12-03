@@ -8,17 +8,18 @@ import type {
 import { LogOut, MessageCircle, Moon, Search, Sun } from "lucide-react";
 import { authStore } from "../../core/auth-store";
 import styles from "./ChatWorkspace.module.css";
-import { ConversationList } from "./ConversationList";
-import { ChatWindow } from "./ChatWindow";
+import { ConversationList } from "./sidebar/ConversationList";
+import { ChatWindow } from "./conversation/ChatWindow";
 import { useConversations } from "../../hooks/useConversations";
 import { useChatSelection } from "../../hooks/useChatSelection";
 import { useMessages } from "../../hooks/useMessages";
 import { useUnreadMessages } from "../../hooks/useUnreadMessages";
 import { useChatActions } from "../../hooks/useChatActions";
 import { MEMBER_ROLES } from "../../core/constants";
-import { ContactPicker } from "./ContactPicker";
+import { ContactPicker } from "./contacts/ContactPicker";
 import { useBlockStatus } from "../../hooks/useBlockStatus";
 import { isConversationBlocked } from "../../utils/conversation-utils";
+import { useMessageSearch } from "../../hooks/useMessageSearch";
 
 interface ChatWorkspaceProps {
   session: AuthResponse;
@@ -32,6 +33,10 @@ export function ChatWorkspace({
   onToggleTheme,
 }: ChatWorkspaceProps) {
   const [sidebarMode, setSidebarMode] = useState<SidebarMode>("chats");
+  const [focusedMessageId, setFocusedMessageId] = useState<string | null>(null);
+
+  const [listSearchOpen, setListSearchOpen] = useState(false);
+
   const [error, setError] = useState("");
 
   const currentUserId = session.userId;
@@ -47,6 +52,17 @@ export function ChatWorkspace({
   const totalCount = 10;
 
   const onlineCount = 5;
+
+  const {
+    searchQuery,
+    setSearchQuery,
+    searchResults,
+    searchLoading,
+    clearSearch,
+  } = useMessageSearch({
+    sidebarMode,
+    listSearchOpen,
+  });
 
   const {
     conversations,
@@ -156,6 +172,9 @@ export function ChatWorkspace({
           title="Chats"
           onClick={() => {
             setSidebarMode("chats");
+            setListSearchOpen(false);
+            clearSearch();
+            setFocusedMessageId(null);
           }}>
           <MessageCircle size={18} />
         </button>
@@ -215,6 +234,35 @@ export function ChatWorkspace({
             void deleteConversation(conversation, permanent);
           }}
           unreadByConversation={unreadByConversation}
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
+          searchResults={searchResults}
+          searchLoading={searchLoading}
+          onSearchResultSelected={(result) => {
+            setFocusedMessageId(result.messageId);
+            setSidebarMode("chats");
+            setListSearchOpen(false);
+
+            clearSearch();
+            const conversation = conversations.find(
+              (item) => item.id === result.conversationId,
+            );
+            if (conversation) {
+              void selectConversation(conversation);
+            } else {
+              console.log("converstion not found");
+            }
+          }}
+          listSearchOpen={listSearchOpen}
+          onSearchToggle={() => {
+            setListSearchOpen((current) => {
+              const next = !current;
+              if (!next) {
+                clearSearch();
+              }
+              return next;
+            });
+          }}
         />
         <ChatWindow
           conversation={selectedConversation}
@@ -240,6 +288,7 @@ export function ChatWorkspace({
             currentUserId,
             blockedByUserId,
           )}
+          focusMessageId={focusedMessageId}
         />
       </section>
 

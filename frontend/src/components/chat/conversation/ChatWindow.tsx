@@ -1,10 +1,10 @@
 import { Send, Users } from "lucide-react";
-import { CONVERSATION_TYPES } from "../../core/constants";
-import type { ChatMessage, Conversation } from "../../core/models";
-import { useMemo, useState } from "react";
-import { getConversationTitle } from "../../utils/conversation-utils";
+import { CONVERSATION_TYPES } from "../../../core/constants";
+import type { ChatMessage, Conversation } from "../../../core/models";
+import { useEffect, useMemo, useState } from "react";
+import { getConversationTitle } from "../../../utils/conversation-utils";
 import { MessageFeed } from "./MessageFeed";
-import { ChatToolbar } from "./groups/ChatToolbar";
+import { ChatToolbar } from "./ChatToolbar";
 import type { SubmitEvent } from "react";
 import styles from "./ChatWindow.module.css";
 
@@ -25,6 +25,7 @@ interface ChatWindowProps {
   onBlockUser: (userId: string) => void;
   onUnblockUser: (userId: string) => void;
   blockedByMe: boolean;
+  focusMessageId: string | null;
 }
 
 export function ChatWindow({
@@ -38,6 +39,7 @@ export function ChatWindow({
   onBlockUser,
   onUnblockUser,
   blockedByMe,
+  focusMessageId,
 }: ChatWindowProps) {
   const [draft, setDraft] = useState("");
 
@@ -103,6 +105,7 @@ export function ChatWindow({
         conversation={conversation}
         messages={messages}
         currentUserId={currentUserId}
+        focusMessageId={focusMessageId}
       />
 
       <form className={styles.composer} onSubmit={submit}>

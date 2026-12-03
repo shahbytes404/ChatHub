@@ -53,11 +53,9 @@
   padding: 12px 14px;
   border-radius: 16px;
   margin-bottom: 4px;
-}
-
-.conversationRow {
-  /* Fix the first column at 44px, size the last to its content, and give the middle the remaining width. */
-  grid-template-columns: 44px 1fr auto;
+  grid-template-columns: 44px minmax(0, 1fr);
+  /* Place optional row actions in an implicit third column. */
+  grid-auto-flow: column;
 }
 
 .conversationRowActive,
@@ -149,7 +147,7 @@
   }
 
   .conversationRow {
-    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-columns: 34px minmax(0, 1fr);
     padding: 4px 8px;
     gap: 8px;
     border-radius: 12px;

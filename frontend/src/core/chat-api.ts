@@ -8,6 +8,7 @@ import type {
   Conversation,
   ErrorResponse,
   MessagePage,
+  MessageSearchResult,
   UserSummary,
 } from "./models";
 
@@ -175,6 +176,12 @@ class ChatApi {
 
   blockStatus(userId: string) {
     return this.request<BlockStatus>(`/safety/blocks/${userId}`);
+  }
+
+  searchMessages(query: string, size = 50) {
+    return this.request<MessageSearchResult[]>("/messages/search", {
+      query: { q: query, size },
+    });
   }
 }
 
