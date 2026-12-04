@@ -18,7 +18,10 @@ import { useChatActions } from "../../hooks/useChatActions";
 import { MEMBER_ROLES } from "../../core/constants";
 import { ContactPicker } from "./contacts/ContactPicker";
 import { useBlockStatus } from "../../hooks/useBlockStatus";
-import { isConversationBlocked } from "../../utils/conversation-utils";
+import {
+  getConversationTitle,
+  isConversationBlocked,
+} from "../../utils/conversation-utils";
 import { useMessageSearch } from "../../hooks/useMessageSearch";
 
 interface ChatWorkspaceProps {
@@ -121,6 +124,19 @@ export function ChatWorkspace({
     [conversations, selectedConversationId],
   );
 
+  const filteredConversations = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) {
+      return conversations;
+    }
+
+    return conversations.filter((conversation) =>
+      getConversationTitle(conversation, currentUserId)
+        .toLowerCase()
+        .includes(query),
+    );
+  }, [conversations, currentUserId, searchQuery]);
+
   const {
     sendMessage,
     deleteConversation,
@@ -216,8 +232,11 @@ export function ChatWorkspace({
 
       <section className={styles.workspace}>
         <ConversationList
+          conversations={
+            sidebarMode === "chats" ? filteredConversations : conversations
+          }
+          allConversations={conversations}
           sidebarMode={sidebarMode}
-          conversations={conversations}
           onlineCount={onlineCount}
           totalCount={totalCount}
           currentUserName={currentUserName}

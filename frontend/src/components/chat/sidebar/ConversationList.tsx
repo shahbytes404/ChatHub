@@ -1,5 +1,5 @@
 import { MessageCirclePlus, Search } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   Conversation,
   DeleteConversationAction,
@@ -13,6 +13,7 @@ import styles from "./ConversationList.module.css";
 
 interface ConversationListProps {
   conversations: Conversation[];
+  allConversations: Conversation[];
   sidebarMode: SidebarMode;
   selectedId: string | null;
   onlineCount: number;
@@ -34,6 +35,7 @@ interface ConversationListProps {
 
 export function ConversationList({
   conversations,
+  allConversations,
   sidebarMode,
   selectedId,
   onlineCount,
@@ -57,6 +59,12 @@ export function ConversationList({
   const [deleteMenuConversationId, setDeleteMenuConversationId] = useState<
     string | null
   >(null);
+
+  useEffect(() => {
+    if (listSearchOpen || sidebarMode === "search") {
+      searchInputRef.current?.focus();
+    }
+  }, [listSearchOpen, sidebarMode]);
 
   return (
     <aside className={styles.sidebar}>
@@ -100,7 +108,11 @@ export function ConversationList({
             ref={searchInputRef}
             type="text"
             value={searchQuery}
-            placeholder="Search messages"
+            placeholder={
+              sidebarMode === "search"
+                ? "Search messages"
+                : "Search conversations"
+            }
             onChange={(event) => onSearchQueryChange(event.target.value)}
           />
         </div>
