@@ -121,7 +121,7 @@ export function ConversationList({
       <div className={styles.conversationList}>
         {sidebarMode === "search" ? (
           <SearchResultsList
-            conversations={conversations}
+            conversations={allConversations}
             currentUserId={currentUserId}
             searchQuery={searchQuery}
             searchResults={searchResults}
