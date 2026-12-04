@@ -124,6 +124,28 @@
   color: #b42318;
 }
 
+.searchBox {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 14px 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.searchInput {
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  min-height: 42px;
+  padding: 0;
+}
+
 @media (max-width: 860px) {
   .sidebar {
     height: auto;
