@@ -5,6 +5,7 @@ import com.shahbytes.chathub.api.dto.request.CreateConversationRequest;
 import com.shahbytes.chathub.api.dto.request.UpdateConversationRequest;
 import com.shahbytes.chathub.api.dto.response.ConversationMemberResponse;
 import com.shahbytes.chathub.api.dto.response.ConversationResponse;
+import com.shahbytes.chathub.api.dto.response.ConversationReadProgress;
 import com.shahbytes.chathub.api.dto.response.MemberResponse;
 import com.shahbytes.chathub.domain.Conversation;
 import com.shahbytes.chathub.domain.ConversationMember;
@@ -190,6 +191,10 @@ public class ConversationService {
                         )
                 );
 
+        var unreadByConversation = messageRepository.findUnreadCounts(userId, conversationsIds)
+                .stream()
+                .collect(Collectors.toMap(row -> (UUID) row[0], row -> row));
+
         return conversations.stream()
                 .filter(conversation -> {
                     var conversationMembers =
@@ -241,6 +246,7 @@ public class ConversationService {
                                             member.lastReadSequence()
                                     )).toList();
 
+                    var unread = unreadByConversation.get(conversation.getId());
                     return new ConversationResponse(
                             conversation.getId(),
                             conversation.getType(),
@@ -248,10 +254,16 @@ public class ConversationService {
                             conversation.getCreatedBy(),
                             conversation.getCreatedAt(),
                             memberResponses,
-                            latestMessagePreviews.get(conversation.getId())
+                            latestMessagePreviews.get(conversation.getId()),
+                            unread == null ? 0L : ((Number) unread[1]).longValue(),
+                            unread == null ? 0L : ((Number) unread[2]).longValue()
                     );
                 }).toList();
 
+    }
+
+    public ConversationReadProgress markReadThrough(UUID userId, UUID conversationId, long throughSequence) {
+        return receiptService.markReadThrough(userId, conversationId, throughSequence);
     }
 
     @Transactional
@@ -562,6 +574,7 @@ public class ConversationService {
                 .map(Message::getContent)
                 .orElse(null);
 
+        // Shared conversation payloads omit unread counts because they depend on the viewer.
         return new ConversationResponse(
                 conversation.getId(),
                 conversation.getType(),
@@ -569,7 +582,9 @@ public class ConversationService {
                 conversation.getCreatedBy(),
                 conversation.getCreatedAt(),
                 memberResponses,
-                latestMessagePreview
+                latestMessagePreview,
+                null,
+                null
         );
     }
 }

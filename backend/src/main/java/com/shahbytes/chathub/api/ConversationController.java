@@ -2,6 +2,7 @@ package com.shahbytes.chathub.api;
 
 import com.shahbytes.chathub.api.dto.request.AddMemberRequest;
 import com.shahbytes.chathub.api.dto.response.ConversationResponse;
+import com.shahbytes.chathub.api.dto.response.ConversationReadProgress;
 import com.shahbytes.chathub.api.dto.request.CreateConversationRequest;
 import com.shahbytes.chathub.api.dto.request.UpdateConversationRequest;
 import com.shahbytes.chathub.security.CurrentUser;
@@ -11,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
@@ -42,6 +44,18 @@ public class ConversationController {
     @GetMapping
     public List<ConversationResponse> list(Authentication authentication) {
         return conversationService.list(currentUser.id(authentication));
+    }
+
+    @PostMapping("/{conversationId}/read")
+    public ConversationReadProgress markRead(
+            Authentication authentication,
+            @PathVariable UUID conversationId,
+            @RequestParam long throughSequence
+    ) {
+        if (throughSequence <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "throughSequence must be positive");
+        }
+        return conversationService.markReadThrough(currentUser.id(authentication), conversationId, throughSequence);
     }
 
     @PostMapping("/{conversationId}/members")

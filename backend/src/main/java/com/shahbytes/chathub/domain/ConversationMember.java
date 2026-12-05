@@ -56,10 +56,6 @@ public class ConversationMember {
         return mutedUntil != null && mutedUntil.isAfter(now);
     }
 
-    public void markReadThrough(long sequence) {
-        lastReadSequence = Math.max(lastReadSequence, sequence);
-    }
-
     public void softHideAt(long latestSequence) {
         if (hiddenAfterSequence == null || latestSequence > hiddenAfterSequence) {
             hiddenAfterSequence = latestSequence;

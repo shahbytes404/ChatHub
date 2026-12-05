@@ -85,6 +85,7 @@
 
 .conversationTime {
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .rowActions {

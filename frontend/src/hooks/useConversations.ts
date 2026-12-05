@@ -1,5 +1,5 @@
-import { useCallback, useState } from "react";
-import type { Conversation } from "../core/models";
+import { useCallback, useRef, useState } from "react";
+import type { Conversation, ConversationReadProgress } from "../core/models";
 import { chatApi } from "../core/chat-api";
 import { mergeLocalReadProgress } from "../utils/conversation-utils";
 
@@ -13,6 +13,7 @@ export function useConversations({
   onError,
 }: useConversationOptions) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const listRequests = useRef({ started: 0, applied: 0 });
 
   const getConversation = (
     conversationId: string,
@@ -27,8 +28,13 @@ export function useConversations({
       return;
     }
 
+    const request = ++listRequests.current.started;
     try {
       const loaded = await chatApi.conversations();
+      if (request < listRequests.current.applied) {
+        return loaded;
+      }
+      listRequests.current.applied = request;
 
       setConversations((prevConv) =>
         loaded.map((conversation) => {
@@ -63,7 +69,7 @@ export function useConversations({
     setConversations((prevConv) => {
       const existing = prevConv.find((item) => item.id === conversation.id);
 
-      // while inserting, thatc onv should not mess up teh last read sequnce, if its already present
+      // A conversation update can arrive before the server has saved our latest read receipt.
       const merged = mergeLocalReadProgress(
         conversation,
         existing,
@@ -98,6 +104,43 @@ export function useConversations({
     );
   };
 
+  const applyReadProgress = (progress: ConversationReadProgress) => {
+    if (!currentUserId) {
+      return;
+    }
+
+    setConversations((items) =>
+      items.map((conversation) => {
+        if (conversation.id !== progress.conversationId) {
+          return conversation;
+        }
+
+        const member = conversation.members.find(({ userId }) => userId === currentUserId);
+        // HTTP responses and events from other sessions can arrive out of order.
+        if (!member || member.lastReadSequence > progress.lastReadSequence || (
+          member.lastReadSequence === progress.lastReadSequence &&
+          (conversation.unreadThroughSequence ?? 0) > progress.unreadThroughSequence
+        )) {
+          return conversation;
+        }
+
+        return {
+          ...conversation,
+          unreadCount: progress.unreadCount,
+          unreadThroughSequence: progress.unreadThroughSequence,
+          members: conversation.members.map((member) =>
+            member.userId === currentUserId
+              ? {
+                  ...member,
+                  lastReadSequence: progress.lastReadSequence,
+                }
+              : member,
+          ),
+        };
+      }),
+    );
+  };
+
   const removeConversation = (conversationId: string) => {
     setConversations((prevConv) =>
       prevConv.filter((conv) => conv.id !== conversationId),
@@ -117,5 +160,6 @@ export function useConversations({
     upsertConversations,
     removeConversation,
     updateConversationPreview,
+    applyReadProgress,
   };
 }

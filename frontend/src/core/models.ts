@@ -41,6 +41,8 @@ export interface Conversation {
   createdAt: string;
   members: Member[];
   latestMessagePreview?: string | null;
+  unreadCount?: number;
+  unreadThroughSequence?: number;
 }
 
 export interface RealtimeEvent {
@@ -73,7 +75,8 @@ export interface ChatMessage {
 export interface MessagePage {
   messages: ChatMessage[];
   hasMore: boolean;
-  nextAfterSequence: number | null;
+  nextAfterSequence?: number | null;
+  nextBeforeSequence?: number | null;
 }
 
 export interface UserSummary {
@@ -108,4 +111,11 @@ export interface ReceiptResponse {
   deliveredAt: string | null;
   readAt: string | null;
   receiptState: ReceiptState | null;
+}
+
+export interface ConversationReadProgress {
+  conversationId: string;
+  lastReadSequence: number;
+  unreadCount: number;
+  unreadThroughSequence: number;
 }

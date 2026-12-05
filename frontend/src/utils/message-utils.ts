@@ -1,5 +1,5 @@
 import type { ReceiptState } from "../core/constants";
-import type { ChatMessage, Conversation } from "../core/models";
+import type { ChatMessage } from "../core/models";
 
 export const receiptGlyph = (state: ReceiptState | null | undefined) => {
   if (state === "DELIVERED" || state === "READ") {

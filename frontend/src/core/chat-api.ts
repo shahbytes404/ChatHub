@@ -1,15 +1,15 @@
 import { authStore } from "./auth-store";
 import { appConfig } from "./config";
-import type { ConversationType, MemberRole, ReceiptType } from "./constants";
+import type { ConversationType, MemberRole } from "./constants";
 import type {
   AuthResponse,
   BlockStatus,
   ChatMessage,
   Conversation,
+  ConversationReadProgress,
   ErrorResponse,
   MessagePage,
   MessageSearchResult,
-  ReceiptResponse,
   UserSummary,
 } from "./models";
 
@@ -93,11 +93,30 @@ class ChatApi {
     return this.request<Conversation[]>("/conversations");
   }
 
-  messages(conversationId: string, afterSequence = 0, size = 80) {
+  markConversationRead(conversationId: string, throughSequence: number, signal: AbortSignal) {
+    return this.request<ConversationReadProgress>(`/conversations/${conversationId}/read`, {
+      method: "POST",
+      query: { throughSequence },
+      signal,
+    });
+  }
+
+  messages(
+    conversationId: string,
+    options: {
+      afterSequence?: number;
+      beforeSequence?: number;
+      aroundSequence?: number;
+      size?: number;
+      signal?: AbortSignal;
+    } = {},
+  ) {
+    const { afterSequence, beforeSequence, aroundSequence, size = 10, signal } = options;
     return this.request<MessagePage>(
       `/conversations/${conversationId}/messages`,
       {
-        query: { afterSequence, size },
+        query: { afterSequence, beforeSequence, aroundSequence, size },
+        signal,
       },
     );
   }
@@ -185,16 +204,17 @@ class ChatApi {
     });
   }
 
-  acknowledgeReceipt(
+  acknowledgeDelivered(
     conversationId: string,
-    messageId: string,
-    type: ReceiptType,
+    messageIds: string[],
+    signal: AbortSignal,
   ) {
-    return this.request<ReceiptResponse>(
-      `/conversations/${conversationId}/messages/${messageId}/receipts`,
+    return this.request<void>(
+      `/conversations/${conversationId}/messages/receipts/delivered`,
       {
         method: "POST",
-        body: JSON.stringify({ type }),
+        body: JSON.stringify({ messageIds }),
+        signal,
       },
     );
   }

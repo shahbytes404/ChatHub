@@ -1,26 +1,36 @@
-import type { Conversation } from "../core/models";
+import { useEffect, useRef } from "react";
+import type { Conversation, MessageSearchResult } from "../core/models";
 
 interface UseChatSelectionOptions {
-  currentUserId: string | undefined;
   setSelectedConversationId: (conversationId: string | null) => void;
-  loadMessages: (conversationId: string) => void | Promise<void>;
+  loadMessages: (
+    conversationId: string,
+    target: MessageSearchResult | undefined,
+    signal: AbortSignal,
+  ) => Promise<void>;
   loadBlockStatus: (conversation: Conversation) => void | Promise<void>;
-  onClearUnread: (conversationId: string) => void;
 }
 
 export function useChatSelection({
-  currentUserId,
   setSelectedConversationId,
   loadMessages,
   loadBlockStatus,
-  onClearUnread,
 }: UseChatSelectionOptions) {
-  const selectConversation = async (conversation: Conversation) => {
+  const selection = useRef<AbortController | null>(null);
+  useEffect(() => () => selection.current?.abort(), []);
+
+  const selectConversation = async (
+    conversation: Conversation,
+    target?: MessageSearchResult,
+  ) => {
+    // Cancel the previous chat's initial load if the user switches before it finishes.
+    selection.current?.abort();
+    const request = new AbortController();
+    selection.current = request;
     setSelectedConversationId(conversation.id);
 
-    const messagesLoaded = loadMessages(conversation.id);
+    const messagesLoaded = loadMessages(conversation.id, target, request.signal);
     void loadBlockStatus(conversation);
-    onClearUnread(conversation.id);
     await messagesLoaded;
   };
 

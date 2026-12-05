@@ -18,6 +18,24 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
 
     Optional<Message> findByIdAndConversationId(UUID id, UUID conversationId);
 
+    List<Message> findAllByConversationIdAndIdIn(UUID conversationId, Collection<UUID> messageIds);
+
+    @Query("""
+            select m from Message m
+            join MessageReceipt receipt on receipt.messageId = m.id and receipt.userId = :userId
+            where m.conversationId = :conversationId
+                and m.sequenceNumber > :hiddenAfterSequence and m.sequenceNumber <= :throughSequence
+                and receipt.readAt is null
+                and not exists (
+                    select 1 from UserBlock block
+                    where (block.blockerId = :userId and block.blockedId = m.senderId)
+                       or (block.blockerId = m.senderId and block.blockedId = :userId)
+                )
+            """)
+    List<Message> findUnreadReceiptMessagesThrough(
+            UUID userId, UUID conversationId, long hiddenAfterSequence, long throughSequence
+    );
+
     /*
     select 1 from userBlock ub where
         (
@@ -63,10 +81,12 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
             Pageable pageable
     );
 
+    // Zero opens the latest page. A positive cursor loads messages strictly before it.
     @Query("""
             select m from Message m 
                 where m.conversationId = :conversationId
                     and m.sequenceNumber > :hiddenAfterSequence
+                    and (:beforeSequence = 0 or m.sequenceNumber < :beforeSequence)
                         and(
                             m.senderId = :userId
                             or not exists (
@@ -90,6 +110,7 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
             @Param("userId") UUID userId,
             @Param("conversationId") UUID conversationId,
             @Param("hiddenAfterSequence") long hiddenAfterSequence,
+            @Param("beforeSequence") long beforeSequence,
             Pageable pageable
     );
 
@@ -109,6 +130,30 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
                             group by m.conversationId
             """)
     List<Object[]> findLatestSequences(
+            @Param("conversationIds") Collection<UUID> conversationIds
+    );
+
+    // Keep empty chats in the result. The last column is the highest unread sequence,
+    // or the read or hidden cutoff when there are zero unread messages.
+    @Query("""
+            select cm.conversationId, count(m.id),
+                   coalesce(max(m.sequenceNumber), greatest(cm.lastReadSequence, coalesce(cm.hiddenAfterSequence, 0))),
+                   cm.lastReadSequence
+            from ConversationMember cm
+            left join Message m on m.conversationId = cm.conversationId
+                and m.sequenceNumber > cm.lastReadSequence
+                and m.sequenceNumber > coalesce(cm.hiddenAfterSequence, 0)
+                and m.senderId <> :userId
+                and not exists (
+                    select 1 from UserBlock ub
+                    where (ub.blockerId = :userId and ub.blockedId = m.senderId)
+                       or (ub.blockerId = m.senderId and ub.blockedId = :userId)
+                )
+            where cm.userId = :userId and cm.conversationId in :conversationIds
+            group by cm.conversationId, cm.lastReadSequence, cm.hiddenAfterSequence
+            """)
+    List<Object[]> findUnreadCounts(
+            @Param("userId") UUID userId,
             @Param("conversationIds") Collection<UUID> conversationIds
     );
 

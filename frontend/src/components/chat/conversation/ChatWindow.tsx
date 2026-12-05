@@ -1,7 +1,11 @@
 import { Send, Users } from "lucide-react";
-import { CONVERSATION_TYPES } from "../../../core/constants";
-import type { ChatMessage, Conversation } from "../../../core/models";
-import { useEffect, useMemo, useState } from "react";
+import type {
+  ChatMessage,
+  Conversation,
+  MessageSearchResult,
+} from "../../../core/models";
+import type { MessageHistoryControls } from "../../../hooks/useMessages";
+import { useMemo, useState } from "react";
 import { getConversationTitle } from "../../../utils/conversation-utils";
 import { MessageFeed } from "./MessageFeed";
 import { ChatToolbar } from "./ChatToolbar";
@@ -11,8 +15,10 @@ import styles from "./ChatWindow.module.css";
 interface ChatWindowProps {
   conversation: Conversation | null;
   messages: ChatMessage[];
+  historyControls: MessageHistoryControls;
   currentUserId?: string;
   onSendMessage: (content: string) => void;
+  onReadThrough: (conversationId: string, sequence: number) => void;
   onAddPeople: () => void;
   onRenameGroup: (
     conversationId: string,
@@ -25,22 +31,24 @@ interface ChatWindowProps {
   onBlockUser: (userId: string) => void;
   onUnblockUser: (userId: string) => void;
   blockedByMe: boolean;
-  focusMessageId: string | null;
+  focusedMessage: MessageSearchResult | null;
   scrollToLatest: { conversationId: string } | null;
 }
 
 export function ChatWindow({
   conversation,
   messages,
+  historyControls,
   currentUserId,
   onSendMessage,
+  onReadThrough,
   onAddPeople,
   onRenameGroup,
   onRemoveGroupMember,
   onBlockUser,
   onUnblockUser,
   blockedByMe,
-  focusMessageId,
+  focusedMessage,
   scrollToLatest,
 }: ChatWindowProps) {
   const [draft, setDraft] = useState("");
@@ -103,11 +111,15 @@ export function ChatWindow({
         {headerTitle}
       </ChatToolbar>
 
+      {/* Reset the feed on chat switches and keep its key distinct from the toolbar's. */}
       <MessageFeed
+        key={`messages-${conversation.id}`}
         conversation={conversation}
         messages={messages}
+        historyControls={historyControls}
+        onReadThrough={onReadThrough}
         currentUserId={currentUserId}
-        focusMessageId={focusMessageId}
+        focusedMessage={focusedMessage}
         scrollToLatest={scrollToLatest}
       />
 

@@ -8,34 +8,25 @@ import {
 import type {
   ChatMessage,
   Conversation,
+  ConversationReadProgress,
   RealtimeEvent,
   ReceiptResponse,
 } from "../core/models";
 import { RealtimeClient } from "../core/realtime-client";
-import {
-  REALTIME_EVENTS,
-  RECEIPT_TYPES,
-  type ReceiptType,
-} from "../core/constants";
+import { REALTIME_EVENTS } from "../core/constants";
 
 interface UseChatRealtimeOptions {
   accessToken: string | undefined;
   setConnected: Dispatch<SetStateAction<boolean>>;
   conversations: Conversation[];
-  selectedConversationId: string | null;
   loadConversations: () => void | Promise<Conversation[] | undefined>;
   upsertConversation: (conversation: Conversation) => void;
   removeConversation: (conversationId: string) => void;
-  selectConversation: (conversation: Conversation) => void;
   appendMessage: (message: ChatMessage, conversation?: Conversation) => boolean;
-  setUnreadByConversation: Dispatch<SetStateAction<Record<string, number>>>;
   currentUserId: string | undefined;
-  acknowledgeReceipt: (
-    conversationId: string,
-    messageId: string,
-    type: ReceiptType,
-  ) => void | Promise<void>;
-  applyReceiptEvent: (receipt: ReceiptResponse) => void;
+  queueDelivered: (conversationId: string, messageId: string) => void;
+  applyReadProgress: (progress: ConversationReadProgress) => void;
+  applyReceiptEvent: (conversationId: string, receipt: ReceiptResponse) => void;
 }
 
 export function useChatRealtime({
@@ -44,40 +35,22 @@ export function useChatRealtime({
   appendMessage,
   conversations,
   loadConversations,
-  selectedConversationId,
-  setUnreadByConversation,
   currentUserId,
   upsertConversation,
-  selectConversation,
   removeConversation,
-  acknowledgeReceipt,
+  queueDelivered,
+  applyReadProgress,
   applyReceiptEvent,
 }: UseChatRealtimeOptions) {
   const realtimeRef = useRef<RealtimeClient | null>(null);
 
-  // Read the current selection when the message is ready to append.
   const appendRealtimeMessage = useEffectEvent(
     (message: ChatMessage, conversation: Conversation) => {
       const added = appendMessage(message, conversation);
       const isIncoming = message.senderId !== currentUserId;
 
       if (added && message.type === "TEXT" && isIncoming) {
-        void acknowledgeReceipt(
-          message.conversationId,
-          message.id,
-          RECEIPT_TYPES.DELIVERED,
-        );
-      }
-
-      if (
-        added &&
-        isIncoming &&
-        message.conversationId !== selectedConversationId
-      ) {
-        setUnreadByConversation((state) => ({
-          ...state,
-          [message.conversationId]: (state[message.conversationId] ?? 0) + 1,
-        }));
+        queueDelivered(message.conversationId, message.id);
       }
     },
   );
@@ -114,7 +87,7 @@ export function useChatRealtime({
     if (!event?.payload) {
       return;
     }
-    applyReceiptEvent(event.payload as ReceiptResponse);
+    applyReceiptEvent(event.conversationId, event.payload as ReceiptResponse);
     return;
   };
 
@@ -146,8 +119,6 @@ export function useChatRealtime({
     return;
   };
 
-  const handleTypingRealtimeEvent = async (event: RealtimeEvent) => {};
-
   // Main dispatcher
   const handleRealtimeEvent = useEffectEvent(async (event: RealtimeEvent) => {
     switch (event.type) {
@@ -172,13 +143,17 @@ export function useChatRealtime({
         handleConversationRemoved(event);
         break;
 
+      case REALTIME_EVENTS.CONVERSATION_READ_PROGRESS:
+        if (event.payload) applyReadProgress(event.payload as ConversationReadProgress);
+        break;
+
       case REALTIME_EVENTS.TYPING_STARTED:
       case REALTIME_EVENTS.TYPING_STOPPED:
-        handleTypingRealtimeEvent(event);
         break;
     }
   });
 
+  const refreshConversations = useEffectEvent(loadConversations);
   useEffect(() => {
     if (!accessToken) {
       return;
@@ -187,6 +162,8 @@ export function useChatRealtime({
     const realtime = new RealtimeClient();
 
     realtimeRef.current = realtime;
+    // Keep the sidebar usable if the socket is slow or unavailable.
+    const fallback = window.setTimeout(() => void refreshConversations(), 400);
 
     realtime.connect(
       accessToken,
@@ -195,12 +172,20 @@ export function useChatRealtime({
           void handleRealtimeEvent(event);
         }
       },
-      setConnected,
+      (connected) => {
+        if (realtimeRef.current !== realtime) return;
+        setConnected(connected);
+        if (connected) {
+          window.clearTimeout(fallback);
+          void refreshConversations();
+        }
+      },
     );
 
     return () => {
-      realtime.disconnect();
+      window.clearTimeout(fallback);
       realtimeRef.current = null;
+      realtime.disconnect();
     };
   }, [accessToken, setConnected]);
 

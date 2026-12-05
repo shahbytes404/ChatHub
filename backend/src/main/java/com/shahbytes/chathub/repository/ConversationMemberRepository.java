@@ -4,6 +4,7 @@ import com.shahbytes.chathub.api.dto.response.ConversationMemberResponse;
 import com.shahbytes.chathub.api.dto.response.MemberResponse;
 import com.shahbytes.chathub.domain.ConversationMember;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -16,6 +17,19 @@ public interface ConversationMemberRepository extends JpaRepository<Conversation
 
     Optional<ConversationMember> findByConversationIdAndUserId(
             UUID conversationId, UUID userId
+    );
+
+    // Read receipts can finish out of order. Advance the cursor atomically in the database.
+    @Modifying
+    @Query("""
+            update ConversationMember cm set cm.lastReadSequence = :sequence
+            where cm.conversationId = :conversationId and cm.userId = :userId
+                and cm.lastReadSequence < :sequence
+            """)
+    int advanceLastReadSequence(
+            @Param("conversationId") UUID conversationId,
+            @Param("userId") UUID userId,
+            @Param("sequence") long sequence
     );
 
     @Query("""

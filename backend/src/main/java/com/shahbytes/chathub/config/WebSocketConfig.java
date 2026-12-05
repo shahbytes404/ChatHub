@@ -26,6 +26,8 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     public void registerStompEndpoints(
             StompEndpointRegistry registry
     ) {
+        // Process the event subscription before its readiness probe on the same session.
+        registry.setPreserveReceiveOrder(true);
         registry.addEndpoint("/ws")
                 .setAllowedOrigins(allowedOrigins);
     }

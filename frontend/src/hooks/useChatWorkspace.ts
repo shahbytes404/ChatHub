@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { AuthResponse } from "../core/models";
 import { useConversations } from "./useConversations";
 import { useChatSelection } from "./useChatSelection";
@@ -20,7 +20,7 @@ export function useChatWorkspace({
   currentUserId,
   onError,
 }: UseChatWorkspaceOptions) {
-  const [, setConnected] = useState(false);
+  const [connected, setConnected] = useState(false);
   const [selectedConversationId, setSelectedConversationId] = useState<
     string | null
   >(null);
@@ -33,24 +33,17 @@ export function useChatWorkspace({
     updateConversationPreview,
     upsertConversations,
     removeConversation,
+    applyReadProgress,
   } = useConversations({ currentUserId, onError });
 
   const { blockedByUserId, loadBlockStatus, updateBlockedState } =
     useBlockStatus(currentUserId);
 
   const {
-    unreadByConversation,
-    setUnreadByConversation,
-    clearUnread,
-    refreshUnread,
-  } = useUnreadMessages({
-    currentUserId,
-    getConversation,
-  });
-
-  const {
+    messagesByConversation,
     setMessagesByConversation,
     selectedMessages,
+    historyControls,
     loadMessages,
     appendMessage,
     removeConversationMessages,
@@ -62,19 +55,29 @@ export function useChatWorkspace({
     onError,
   });
 
-  const { acknowledgeReceipt, applyReceiptEvent } = useMessageReceipts({
-    setMessagesByConversation,
+  const unreadByConversation = useUnreadMessages({
+    currentUserId,
+    conversations,
+    messagesByConversation,
   });
 
+  const { queueDelivered, applyReceiptEvent, queueReadThrough } =
+    useMessageReceipts({
+      setMessagesByConversation,
+      currentUserId,
+      connected,
+      getConversation,
+      unreadByConversation,
+      onReadProgress: applyReadProgress,
+    });
+
   const { selectConversation } = useChatSelection({
-    currentUserId,
     setSelectedConversationId: (conversationId) => {
       selectionVersion.current += 1;
       setSelectedConversationId(conversationId);
     },
     loadMessages,
     loadBlockStatus,
-    onClearUnread: clearUnread,
   });
 
   useChatRealtime({
@@ -84,13 +87,11 @@ export function useChatWorkspace({
     conversations,
     loadConversations,
     removeConversation,
-    selectConversation,
-    selectedConversationId,
-    setUnreadByConversation,
     upsertConversation: upsertConversations,
     currentUserId,
     applyReceiptEvent,
-    acknowledgeReceipt,
+    queueDelivered,
+    applyReadProgress,
   });
 
   const selectedConversation = useMemo(
@@ -135,14 +136,6 @@ export function useChatWorkspace({
     onError,
   });
 
-  useEffect(() => {
-    if (!accessToken) {
-      return;
-    }
-
-    void loadConversations();
-  }, [loadConversations, accessToken]);
-
   const sendMessage = async (content: string) => {
     const version = selectionVersion.current;
     const message = await sendChatMessage(content);
@@ -155,9 +148,11 @@ export function useChatWorkspace({
     selectedConversation,
     selectedConversationId,
     selectedMessages,
+    historyControls,
     selectConversation,
     connectedUsersCount,
     unreadByConversation,
+    queueReadThrough,
     blockedByUserId,
     sendMessage,
     deleteConversation,

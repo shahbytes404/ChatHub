@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
+import org.springframework.messaging.simp.annotation.SubscribeMapping;
 import org.springframework.stereotype.Controller;
 
 import java.security.Principal;
@@ -19,6 +20,11 @@ import java.util.UUID;
 public class ChatWebSocketController {
     private final PresenceService presenceService;
     private final TypingService typingService;
+
+    @SubscribeMapping("/realtime/ready")
+    public boolean realtimeReady() {
+        return true;
+    }
 
     @MessageMapping("/presence/heartbeat")
     public void heartbeat(

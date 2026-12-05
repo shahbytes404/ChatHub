@@ -2,6 +2,7 @@ package com.shahbytes.chathub.api;
 
 import com.shahbytes.chathub.api.dto.response.MessagePageResponse;
 import com.shahbytes.chathub.api.dto.response.MessageResponse;
+import com.shahbytes.chathub.api.dto.request.DeliveredReceiptsRequest;
 import com.shahbytes.chathub.api.dto.request.ReceiptRequest;
 import com.shahbytes.chathub.api.dto.response.ReceiptResponse;
 import com.shahbytes.chathub.api.dto.request.SendMessageRequest;
@@ -14,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
@@ -40,11 +42,26 @@ public class MessageController {
     public MessagePageResponse sync(
             Authentication authentication,
             @PathVariable UUID conversationId,
-            @RequestParam(defaultValue = "0") long afterSequence,
+            @RequestParam(required = false) Long afterSequence,
+            @RequestParam(required = false) Long beforeSequence,
+            @RequestParam(required = false) Long aroundSequence,
             @RequestParam(defaultValue = "50") int size
     ) {
+        if (beforeSequence != null && (afterSequence != null || beforeSequence <= 0)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "beforeSequence must be positive and used without afterSequence"
+            );
+        }
+        if (aroundSequence != null && (aroundSequence <= 0 || beforeSequence != null || afterSequence != null)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "aroundSequence must be positive and used without beforeSequence or afterSequence"
+            );
+        }
         return messageQueryService.getMessages(
-                currentUser.id(authentication), conversationId, afterSequence, size
+                currentUser.id(authentication), conversationId,
+                afterSequence == null ? 0L : afterSequence, beforeSequence, aroundSequence, size
         );
     }
 
@@ -58,5 +75,15 @@ public class MessageController {
         return receiptService.acknowledge(
                 currentUser.id(authentication), conversationId, messageId, request
         );
+    }
+
+    @PostMapping("/receipts/delivered")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delivered(
+            Authentication authentication,
+            @PathVariable UUID conversationId,
+            @Valid @RequestBody DeliveredReceiptsRequest request
+    ) {
+        receiptService.acknowledgeDelivered(currentUser.id(authentication), conversationId, request.messageIds());
     }
 }

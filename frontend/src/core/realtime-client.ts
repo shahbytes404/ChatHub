@@ -45,10 +45,18 @@ export class RealtimeClient {
       heartbeatOutgoing: 10000, // This means your frontend sends heartbeat signals to the backend.
       onConnect: () => {
         console.log("RealtimeClient: Connected successfully");
-        this.statusHandler?.(true);
-        this.client?.subscribe("/user/queue/events", (message) =>
+        const client = this.client;
+        if (!client) {
+          return;
+        }
+        client.subscribe("/user/queue/events", (message) =>
           this.capture(message),
         );
+        // The server replies to this probe after processing the event subscription.
+        const readiness = client.subscribe("/app/realtime/ready", () => {
+          readiness.unsubscribe();
+          this.statusHandler?.(true);
+        });
         this.startHeartbeat();
       },
       onDisconnect: () => {

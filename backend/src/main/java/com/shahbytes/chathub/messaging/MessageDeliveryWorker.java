@@ -189,6 +189,7 @@ public class MessageDeliveryWorker {
                 case CONVERSATION_CREATED,
                      CONVERSATION_UPDATED,
                      CONVERSATION_REMOVED,
+                     CONVERSATION_READ_PROGRESS,
                      MESSAGE_DELIVERED,
                      MESSAGE_READ -> {
                     var event = objectMapper.readValue(

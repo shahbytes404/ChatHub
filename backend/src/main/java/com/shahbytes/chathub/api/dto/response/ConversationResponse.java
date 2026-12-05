@@ -13,6 +13,8 @@ public record ConversationResponse(
         UUID createdBy,
         Instant createdAt,
         List<MemberResponse> members,
-        String latestMessagePreview
+        String latestMessagePreview,
+        Long unreadCount,
+        Long unreadThroughSequence
 ) {
 }

@@ -21,7 +21,13 @@ public interface MessageReceiptRepository extends JpaRepository<MessageReceipt, 
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
-            select r from MessageReceipt r where r.messageId = :messageId
+            select r from MessageReceipt r where r.messageId = :messageId order by r.id
             """)
     List<MessageReceipt> findAllByMessageIdForUpdate(@Param("messageId") UUID messageId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select r from MessageReceipt r where r.messageId in :messageIds order by r.messageId, r.id
+            """)
+    List<MessageReceipt> findAllByMessageIdsForUpdate(@Param("messageIds") Collection<UUID> messageIds);
 }

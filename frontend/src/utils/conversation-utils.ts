@@ -17,8 +17,15 @@ export function mergeLocalReadProgress(
     return converstaion;
   }
 
+  const incomingRead = converstaion.members.find((member) => member.userId === currentUserId)?.lastReadSequence ?? 0;
+  // A list request can finish after a newer private read-progress event.
+  const snapshot = existingMember.lastReadSequence > incomingRead ? existingConv : converstaion;
   return {
     ...converstaion,
+    // Shared conversation events can omit the viewer's unread count.
+    unreadCount: snapshot.unreadCount ?? existingConv.unreadCount,
+    unreadThroughSequence:
+      snapshot.unreadThroughSequence ?? existingConv.unreadThroughSequence,
     members: converstaion.members.map((member) =>
       member.userId === currentUserId
         ? {
@@ -65,10 +72,18 @@ export function calculateUnreadCount(
     return 0;
   }
 
-  return messages
-    .filter((message) => message.senderId !== currentUserId)
-    .filter((message) => message.sequenceNumber > myself.lastReadSequence)
-    .length;
+  const readThrough = Math.max(
+    myself.lastReadSequence,
+    myself.hiddenAfterSequence ?? 0,
+  );
+  // Use the server's sequence cutoff to count overlapping live events only once.
+  const countedThrough = conversation.unreadThroughSequence ?? 0;
+  const initialCount = countedThrough > readThrough ? conversation.unreadCount ?? 0 : 0;
+  const liveAfter = Math.max(countedThrough, readThrough);
+  const liveCount = messages.filter(
+    (message) => message.senderId !== currentUserId && message.sequenceNumber > liveAfter,
+  ).length;
+  return initialCount + liveCount;
 }
 
 export function getOtherMember(
