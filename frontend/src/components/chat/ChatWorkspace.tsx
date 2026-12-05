@@ -58,8 +58,6 @@ export function ChatWorkspace({
   >(null);
   const [showContactPicker, setShowContactPicker] = useState(false);
 
-  const totalCount = 10;
-
   const onlineCount = 5;
 
   const {
@@ -273,7 +271,7 @@ export function ChatWorkspace({
           allConversations={conversations}
           sidebarMode={sidebarMode}
           onlineCount={onlineCount}
-          totalCount={totalCount}
+          totalCount={connectedUsersCount}
           currentUserName={currentUserName}
           currentUserId={currentUserId}
           selectedId={selectedConversationId}
@@ -351,7 +349,8 @@ export function ChatWorkspace({
           )}
           focusMessageId={focusedMessageId}
           scrollToLatest={
-            latestScroll?.ready && latestScroll.conversationId === selectedConversationId
+            latestScroll?.ready &&
+            latestScroll.conversationId === selectedConversationId
               ? latestScroll
               : null
           }
