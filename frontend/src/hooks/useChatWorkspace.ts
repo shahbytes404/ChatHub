@@ -59,7 +59,6 @@ export function useChatWorkspace({
     onUpdateConversationPreview: updateConversationPreview,
     currentUserId,
     selectedConversationId,
-    onRefreshUnread: refreshUnread,
     onError,
   });
 
