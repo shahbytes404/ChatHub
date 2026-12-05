@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   AuthResponse,
   PickerMode,
@@ -24,6 +24,7 @@ import {
 } from "../../utils/conversation-utils";
 import { useMessageSearch } from "../../hooks/useMessageSearch";
 import { useChatRealtime } from "../../hooks/useChatRealtime";
+import { useMessageReceipts } from "../../hooks/useMessageReceipts";
 
 interface ChatWorkspaceProps {
   session: AuthResponse;
@@ -56,6 +57,7 @@ export function ChatWorkspace({
   const [selectedConversationId, setSelectedConversationId] = useState<
     string | null
   >(null);
+  const selectionVersion = useRef(0);
   const [showContactPicker, setShowContactPicker] = useState(false);
 
   const onlineCount = 5;
@@ -101,6 +103,7 @@ export function ChatWorkspace({
 
   const {
     messagesByConversation,
+    setMessagesByConversation,
     selectedMessages,
     loadMessages,
     appendMessage,
@@ -113,9 +116,16 @@ export function ChatWorkspace({
     onError: setError,
   });
 
+  const { acknowledgeReceipt, applyReceiptEvent } = useMessageReceipts({
+    setMessagesByConversation,
+  });
+
   const { selectConversation } = useChatSelection({
     currentUserId,
-    setSelectedConversationId,
+    setSelectedConversationId: (conversationId) => {
+      selectionVersion.current += 1;
+      setSelectedConversationId(conversationId);
+    },
     loadMessages,
     loadBlockStatus,
     onClearUnread: clearUnread,
@@ -133,6 +143,8 @@ export function ChatWorkspace({
     setUnreadByConversation,
     upsertConversation: upsertConversations,
     currentUserId,
+    applyReceiptEvent,
+    acknowledgeReceipt,
   });
 
   const selectedConversation = useMemo(
@@ -326,8 +338,16 @@ export function ChatWorkspace({
           conversation={selectedConversation}
           messages={selectedMessages}
           currentUserId={currentUserId}
-          onSendMessage={(content) => {
-            void sendMessage(content);
+          onSendMessage={async (content) => {
+            const version = selectionVersion.current;
+            const message = await sendMessage(content);
+            // Check that you’re still in the same chat
+            if (message && selectionVersion.current === version) {
+              setLatestScroll({
+                conversationId: message.conversationId,
+                ready: true,
+              });
+            }
           }}
           onAddPeople={() => {
             setPickerMode("add");

@@ -101,3 +101,11 @@ export interface MessageSearchResult {
   createdAt: string;
   sequenceNumber: number;
 }
+
+export interface ReceiptResponse {
+  messageId: string;
+  userId: string;
+  deliveredAt: string | null;
+  readAt: string | null;
+  receiptState: ReceiptState | null;
+}

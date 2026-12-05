@@ -60,7 +60,9 @@ export function useChatActions({
         content,
       );
 
-      appendMessage(message);
+      if (appendMessage(message)) {
+        return message;
+      }
     } catch (requestError) {
       const apiError = requestError as ErrorResponse;
 

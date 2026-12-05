@@ -5,9 +5,18 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import type { ChatMessage, Conversation, RealtimeEvent } from "../core/models";
+import type {
+  ChatMessage,
+  Conversation,
+  RealtimeEvent,
+  ReceiptResponse,
+} from "../core/models";
 import { RealtimeClient } from "../core/realtime-client";
-import { REALTIME_EVENTS } from "../core/constants";
+import {
+  REALTIME_EVENTS,
+  RECEIPT_TYPES,
+  type ReceiptType,
+} from "../core/constants";
 
 interface UseChatRealtimeOptions {
   accessToken: string | undefined;
@@ -21,6 +30,12 @@ interface UseChatRealtimeOptions {
   appendMessage: (message: ChatMessage, conversation?: Conversation) => boolean;
   setUnreadByConversation: Dispatch<SetStateAction<Record<string, number>>>;
   currentUserId: string | undefined;
+  acknowledgeReceipt: (
+    conversationId: string,
+    messageId: string,
+    type: ReceiptType,
+  ) => void | Promise<void>;
+  applyReceiptEvent: (receipt: ReceiptResponse) => void;
 }
 
 export function useChatRealtime({
@@ -35,6 +50,8 @@ export function useChatRealtime({
   upsertConversation,
   selectConversation,
   removeConversation,
+  acknowledgeReceipt,
+  applyReceiptEvent,
 }: UseChatRealtimeOptions) {
   const realtimeRef = useRef<RealtimeClient | null>(null);
 
@@ -45,7 +62,11 @@ export function useChatRealtime({
       const isIncoming = message.senderId !== currentUserId;
 
       if (added && message.type === "TEXT" && isIncoming) {
-        // acknowledgeReceipt
+        void acknowledgeReceipt(
+          message.conversationId,
+          message.id,
+          RECEIPT_TYPES.DELIVERED,
+        );
       }
 
       if (
@@ -93,6 +114,8 @@ export function useChatRealtime({
     if (!event?.payload) {
       return;
     }
+    applyReceiptEvent(event.payload as ReceiptResponse);
+    return;
   };
 
   const handleConversationCreated = async (event: RealtimeEvent) => {

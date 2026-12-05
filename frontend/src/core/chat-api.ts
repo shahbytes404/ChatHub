@@ -1,6 +1,6 @@
 import { authStore } from "./auth-store";
 import { appConfig } from "./config";
-import type { ConversationType, MemberRole } from "./constants";
+import type { ConversationType, MemberRole, ReceiptType } from "./constants";
 import type {
   AuthResponse,
   BlockStatus,
@@ -9,6 +9,7 @@ import type {
   ErrorResponse,
   MessagePage,
   MessageSearchResult,
+  ReceiptResponse,
   UserSummary,
 } from "./models";
 
@@ -182,6 +183,20 @@ class ChatApi {
     return this.request<MessageSearchResult[]>("/messages/search", {
       query: { q: query, size },
     });
+  }
+
+  acknowledgeReceipt(
+    conversationId: string,
+    messageId: string,
+    type: ReceiptType,
+  ) {
+    return this.request<ReceiptResponse>(
+      `/conversations/${conversationId}/messages/${messageId}/receipts`,
+      {
+        method: "POST",
+        body: JSON.stringify({ type }),
+      },
+    );
   }
 }
 

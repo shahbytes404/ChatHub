@@ -141,6 +141,7 @@ export function useMessages({
 
   return {
     messagesByConversation,
+    setMessagesByConversation,
     selectedMessages,
     loadMessages,
     appendMessage,
