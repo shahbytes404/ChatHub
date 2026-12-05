@@ -12,8 +12,6 @@ interface UseMessagesOptions {
   currentUserId: string | undefined;
   selectedConversationId: string | null;
 
-  onClearUnread: (conversationId: string) => void;
-
   onError: (message: string) => void;
 }
 
@@ -22,7 +20,6 @@ export function useMessages({
   onUpdateConversationPreview,
   currentUserId,
   selectedConversationId,
-  onClearUnread,
   onError,
 }: UseMessagesOptions) {
   const [messagesByConversation, setMessagesByConversation] = useState<
@@ -83,10 +80,6 @@ export function useMessages({
         ),
       };
     });
-
-    if (message.conversationId === selectedConversationId) {
-      onClearUnread(message.conversationId);
-    }
 
     onUpdateConversationPreview(message.conversationId, message.content);
 

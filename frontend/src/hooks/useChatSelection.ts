@@ -18,11 +18,9 @@ export function useChatSelection({
   const selectConversation = async (conversation: Conversation) => {
     setSelectedConversationId(conversation.id);
 
-    const messagesLoaded = loadMessages(conversation.id);
+    void loadMessages(conversation.id);
     void loadBlockStatus(conversation);
-
     onClearUnread(conversation.id);
-    await messagesLoaded;
   };
 
   return {
