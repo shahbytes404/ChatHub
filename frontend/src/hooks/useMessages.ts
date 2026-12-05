@@ -11,6 +11,7 @@ interface UseMessagesOptions {
 
   currentUserId: string | undefined;
   selectedConversationId: string | null;
+  onRefreshUnread: (conversationId: string, messages: ChatMessage[]) => void;
 
   onError: (message: string) => void;
 }
@@ -20,10 +21,15 @@ export function useMessages({
   onUpdateConversationPreview,
   currentUserId,
   selectedConversationId,
+  onRefreshUnread,
   onError,
 }: UseMessagesOptions) {
   const [messagesByConversation, setMessagesByConversation] = useState<
     Record<string, ChatMessage[]>
+  >({});
+
+  const [syncSequenceByConversation, setSyncSequenceByConversation] = useState<
+    Record<string, number>
   >({});
 
   const appendMessage = (
@@ -123,6 +129,44 @@ export function useMessages({
     }
   };
 
+  const syncConversation = async (conversationId: string) => {
+    const afterSequence = syncSequenceByConversation[conversationId] ?? 0;
+
+    try {
+      const page = await chatApi.messages(conversationId, afterSequence);
+
+      if (page.nextAfterSequence != null) {
+        setSyncSequenceByConversation((state) => ({
+          ...state,
+          [conversationId]: page.nextAfterSequence!,
+        }));
+      }
+
+      if (!page.messages.length) {
+        return [];
+      }
+
+      const addedMessages = page.messages.filter((message) =>
+        appendMessage(message),
+      );
+
+      if (addedMessages.length > 0) {
+        const latestMessage = page.messages[page.messages.length - 1];
+
+        if (latestMessage) {
+          onUpdateConversationPreview(conversationId, latestMessage.content);
+        }
+
+        onRefreshUnread(conversationId, page.messages);
+      }
+
+      return addedMessages;
+    } catch {
+      // Background synchronization failures are intentionally ignored.
+      return [];
+    }
+  };
+
   const removeConversationMessages = (conversationId: string) => {
     const messages = messagesByConversation[conversationId] ?? [];
 
@@ -146,5 +190,6 @@ export function useMessages({
     loadMessages,
     appendMessage,
     removeConversationMessages,
+    syncConversation,
   };
 }

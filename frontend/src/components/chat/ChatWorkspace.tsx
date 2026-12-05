@@ -1,30 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type {
   AuthResponse,
   PickerMode,
   SidebarMode,
   ThemeMode,
 } from "../../core/models";
-import { LogOut, MessageCircle, Moon, Search, Sun } from "lucide-react";
-import { authStore } from "../../core/auth-store";
+import { WorkspaceRail } from "./WorkspaceRail";
+import { useChatWorkspace } from "../../hooks/useChatWorkspace";
 import styles from "./ChatWorkspace.module.css";
 import { ConversationList } from "./sidebar/ConversationList";
 import { ChatWindow } from "./conversation/ChatWindow";
-import { useConversations } from "../../hooks/useConversations";
-import { useChatSelection } from "../../hooks/useChatSelection";
-import { useMessages } from "../../hooks/useMessages";
-import { useUnreadMessages } from "../../hooks/useUnreadMessages";
-import { useChatActions } from "../../hooks/useChatActions";
 import { MEMBER_ROLES } from "../../core/constants";
 import { ContactPicker } from "./contacts/ContactPicker";
-import { useBlockStatus } from "../../hooks/useBlockStatus";
 import {
   getConversationTitle,
   isConversationBlocked,
 } from "../../utils/conversation-utils";
 import { useMessageSearch } from "../../hooks/useMessageSearch";
-import { useChatRealtime } from "../../hooks/useChatRealtime";
-import { useMessageReceipts } from "../../hooks/useMessageReceipts";
 
 interface ChatWorkspaceProps {
   session: AuthResponse;
@@ -43,7 +35,6 @@ export function ChatWorkspace({
     conversationId: string;
     ready: boolean;
   } | null>(null);
-  const [connected, setConnected] = useState(false);
 
   const [listSearchOpen, setListSearchOpen] = useState(false);
 
@@ -54,10 +45,6 @@ export function ChatWorkspace({
 
   const [pickerMode, setPickerMode] = useState<PickerMode>("direct");
 
-  const [selectedConversationId, setSelectedConversationId] = useState<
-    string | null
-  >(null);
-  const selectionVersion = useRef(0);
   const [showContactPicker, setShowContactPicker] = useState(false);
 
   const onlineCount = 5;
@@ -76,84 +63,25 @@ export function ChatWorkspace({
   const {
     conversations,
     getConversation,
-    loadConversations,
-    updateConversationPreview,
-    upsertConversations,
-    removeConversation,
-    clearConversations,
-  } = useConversations({ currentUserId, onError: setError });
-
-  const {
-    blockedByUserId,
-    loadBlockStatus,
-    updateBlockedState,
-    clearBlockStatus,
-  } = useBlockStatus(currentUserId);
-
-  const {
-    unreadByConversation,
-    setUnreadByConversation,
-    clearUnread,
-    refreshUnread,
-    clearUnreadMessages,
-  } = useUnreadMessages({
-    currentUserId,
-    getConversation,
-  });
-
-  const {
-    messagesByConversation,
-    setMessagesByConversation,
-    selectedMessages,
-    loadMessages,
-    appendMessage,
-    removeConversationMessages,
-  } = useMessages({
-    getConversation,
-    onUpdateConversationPreview: updateConversationPreview,
-    currentUserId,
+    selectedConversation,
     selectedConversationId,
+    selectedMessages,
+    selectConversation,
+    connectedUsersCount,
+    unreadByConversation,
+    blockedByUserId,
+    sendMessage,
+    deleteConversation,
+    executePickedUser,
+    renameGroup,
+    removeGroupMember,
+    blockUser,
+    unblockUser,
+  } = useChatWorkspace({
+    accessToken: session.accessToken,
+    currentUserId,
     onError: setError,
   });
-
-  const { acknowledgeReceipt, applyReceiptEvent } = useMessageReceipts({
-    setMessagesByConversation,
-  });
-
-  const { selectConversation } = useChatSelection({
-    currentUserId,
-    setSelectedConversationId: (conversationId) => {
-      selectionVersion.current += 1;
-      setSelectedConversationId(conversationId);
-    },
-    loadMessages,
-    loadBlockStatus,
-    onClearUnread: clearUnread,
-  });
-
-  const { realtimeRef } = useChatRealtime({
-    accessToken: session.accessToken,
-    setConnected,
-    appendMessage,
-    conversations,
-    loadConversations,
-    removeConversation,
-    selectConversation,
-    selectedConversationId,
-    setUnreadByConversation,
-    upsertConversation: upsertConversations,
-    currentUserId,
-    applyReceiptEvent,
-    acknowledgeReceipt,
-  });
-
-  const selectedConversation = useMemo(
-    () =>
-      conversations.find(
-        (conversation) => conversation.id === selectedConversationId,
-      ) ?? null,
-    [conversations, selectedConversationId],
-  );
 
   const filteredConversations = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -168,50 +96,6 @@ export function ChatWorkspace({
     );
   }, [conversations, currentUserId, searchQuery]);
 
-  const connectedUsersCount = useMemo(() => {
-    if (!currentUserId) {
-      return 0;
-    }
-    const connectedUserIds = new Set<string>();
-    conversations.forEach((conversation) => {
-      conversation.members
-        .filter((member) => member.userId !== currentUserId)
-        .forEach((member) => connectedUserIds.add(member.userId));
-    });
-    return connectedUserIds.size;
-  }, [conversations, currentUserId]);
-
-  const {
-    sendMessage,
-    deleteConversation,
-    handlePickedUser: executePickedUser,
-    renameGroup,
-    removeGroupMember,
-    blockUser,
-    unblockUser,
-  } = useChatActions({
-    currentUserId,
-    selectedConversation,
-    conversations,
-    upsertConversation: upsertConversations,
-    selectConversation,
-    appendMessage,
-    onBlockedStateChange: updateBlockedState,
-    removeConversation,
-    removeConversationMessages,
-    onError: setError,
-  });
-
-  // load conversations
-  useEffect(() => {
-    const token = session.accessToken ?? null;
-    if (!token) {
-      return;
-    }
-
-    void loadConversations();
-  }, [loadConversations, session.accessToken]);
-
   const excludedPickerIds =
     selectedConversation?.members.map((member) => member.userId) ?? [];
 
@@ -222,48 +106,19 @@ export function ChatWorkspace({
 
   return (
     <main className={styles.appShell}>
-      <aside className={styles.rail}>
-        <button className={styles.railAvatar} type="button" title="Profile">
-          <span>{session.displayName.slice(0, 1).toUpperCase() || "U"}</span>
-        </button>
-        <button
-          className={`${styles.railIcon} ${sidebarMode === "chats" ? styles.railIconActive : ""}`}
-          type="button"
-          title="Chats"
-          onClick={() => {
-            setSidebarMode("chats");
-            setListSearchOpen(false);
-            clearSearch();
-            setFocusedMessageId(null);
-          }}>
-          <MessageCircle size={18} />
-        </button>
-        <button
-          className={`${styles.railIcon} ${sidebarMode === "search" ? styles.railIconActive : ""}`}
-          type="button"
-          title="Search chats"
-          onClick={() => {
-            setSidebarMode("search");
-          }}>
-          <Search size={18} />
-        </button>
-        <button
-          className={styles.railIcon}
-          type="button"
-          title={
-            theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
-          }
-          onClick={onToggleTheme}>
-          {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-        </button>
-        <button
-          className={`${styles.railIcon} ${styles.railIconDanger}`}
-          type="button"
-          title="Sign out"
-          onClick={() => authStore.signOut()}>
-          <LogOut size={18} />
-        </button>
-      </aside>
+      <WorkspaceRail
+        displayName={session.displayName}
+        sidebarMode={sidebarMode}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
+        onShowChats={() => {
+          setSidebarMode("chats");
+          setListSearchOpen(false);
+          clearSearch();
+          setFocusedMessageId(null);
+        }}
+        onShowSearch={() => setSidebarMode("search")}
+      />
 
       {error ? (
         <button
@@ -314,9 +169,7 @@ export function ChatWorkspace({
             setListSearchOpen(false);
 
             clearSearch();
-            const conversation = conversations.find(
-              (item) => item.id === result.conversationId,
-            );
+            const conversation = getConversation(result.conversationId);
             if (conversation) {
               void selectConversation(conversation);
             } else {
@@ -339,10 +192,8 @@ export function ChatWorkspace({
           messages={selectedMessages}
           currentUserId={currentUserId}
           onSendMessage={async (content) => {
-            const version = selectionVersion.current;
             const message = await sendMessage(content);
-            // Check that you’re still in the same chat
-            if (message && selectionVersion.current === version) {
+            if (message) {
               setLatestScroll({
                 conversationId: message.conversationId,
                 ready: true,
