@@ -32,6 +32,9 @@ export function useChatRealtime({
   selectedConversationId,
   setUnreadByConversation,
   currentUserId,
+  upsertConversation,
+  selectConversation,
+  removeConversation,
 }: UseChatRealtimeOptions) {
   const realtimeRef = useRef<RealtimeClient | null>(null);
 
@@ -96,15 +99,43 @@ export function useChatRealtime({
     if (!event?.payload) {
       return;
     }
+
+    const conversation = event.payload as Conversation;
+
+    if (conversation.createdBy === currentUserId) {
+      upsertConversation(conversation);
+
+      if (!selectedConversationId) {
+        void selectConversation(conversation);
+      }
+    } else {
+      void loadConversations();
+    }
+
+    return;
   };
 
   const handleConversationUpdated = async (event: RealtimeEvent) => {
     if (!event?.payload) {
       return;
     }
+
+    const conversation = event.payload as Conversation;
+
+    upsertConversation(conversation);
+
+    return;
   };
 
-  const handleConversationRemoved = async (event: RealtimeEvent) => {};
+  const handleConversationRemoved = async (event: RealtimeEvent) => {
+    const payload = event.payload as {
+      conversationId: string;
+    };
+
+    removeConversation(payload.conversationId || event.conversationId);
+
+    return;
+  };
 
   const handleTypingRealtimeEvent = async (event: RealtimeEvent) => {};
 

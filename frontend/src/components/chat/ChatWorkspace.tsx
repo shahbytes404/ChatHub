@@ -110,7 +110,6 @@ export function ChatWorkspace({
     onUpdateConversationPreview: updateConversationPreview,
     currentUserId,
     selectedConversationId,
-    onClearUnread: clearUnread,
     onError: setError,
   });
 
