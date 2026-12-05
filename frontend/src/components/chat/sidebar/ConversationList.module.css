@@ -149,8 +149,7 @@
 @media (max-width: 860px) {
   .sidebar {
     height: auto;
-    max-height: min(25vh, 220px);
-    max-height: min(25dvh, 220px);
+    max-height: min(34dvh, 250px);
     grid-template-rows: auto minmax(0, 1fr);
     border-radius: 16px;
   }
