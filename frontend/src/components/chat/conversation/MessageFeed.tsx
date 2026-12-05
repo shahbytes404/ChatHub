@@ -6,13 +6,14 @@ import {
   receiptStateForMessage,
 } from "../../../utils/message-utils";
 import styles from "./MessageFeed.module.css";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 interface MessageFeedProps {
   conversation: Conversation;
   messages: ChatMessage[];
   currentUserId?: string;
   focusMessageId: string | null;
+  scrollToLatest: { conversationId: string } | null;
 }
 
 export function MessageFeed({
@@ -20,8 +21,20 @@ export function MessageFeed({
   messages,
   currentUserId,
   focusMessageId,
+  scrollToLatest,
 }: MessageFeedProps) {
   const feedRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    const feed = feedRef.current;
+    if (scrollToLatest && feed) {
+      // scrollTop is how far the div has scrolled down.
+      // scrollHeight is the full height of its content.
+      // Setting scrollTop to scrollHeight asks the browser to scroll farther than it can,
+      // so it stops at the bottom.
+      feed.scrollTop = feed.scrollHeight;
+    }
+  }, [scrollToLatest]);
 
   useEffect(() => {
     if (!focusMessageId) {

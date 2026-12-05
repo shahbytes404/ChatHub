@@ -1,6 +1,9 @@
 import { Trash2 } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
-import type { Conversation, DeleteConversationAction } from "../../../core/models";
+import type {
+  Conversation,
+  DeleteConversationAction,
+} from "../../../core/models";
 import { getConversationTitle } from "../../../utils/conversation-utils";
 import { formatShortTime } from "../../../utils/utils";
 
@@ -60,7 +63,7 @@ export function ChatList({
             </span>
           </span>
           <small className={`${styles.conversationPreview} muted`}>
-            {conversation.latestMessagePreview}
+            {conversation.latestMessagePreview || "No messages yet"}
           </small>
         </span>
         <span className={styles.rowActions}>
@@ -86,7 +89,8 @@ export function ChatList({
             <Trash2 size={17} />
           </button>
 
-          {deleteMenuConversationId === conversation.id && canDeletePermanently ? (
+          {deleteMenuConversationId === conversation.id &&
+          canDeletePermanently ? (
             <div
               className={styles.deleteMenu}
               onClick={(event) => event.stopPropagation()}>

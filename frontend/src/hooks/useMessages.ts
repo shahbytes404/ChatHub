@@ -12,6 +12,8 @@ interface UseMessagesOptions {
   currentUserId: string | undefined;
   selectedConversationId: string | null;
 
+  onClearUnread: (conversationId: string) => void;
+
   onError: (message: string) => void;
 }
 
@@ -20,14 +22,19 @@ export function useMessages({
   onUpdateConversationPreview,
   currentUserId,
   selectedConversationId,
+  onClearUnread,
   onError,
 }: UseMessagesOptions) {
   const [messagesByConversation, setMessagesByConversation] = useState<
     Record<string, ChatMessage[]>
   >({});
 
-  const appendMessage = (message: ChatMessage) => {
-    const conversation = getConversation(message.conversationId);
+  const appendMessage = (
+    message: ChatMessage,
+    loadedConversation?: Conversation,
+  ) => {
+    const conversation =
+      loadedConversation ?? getConversation(message.conversationId);
 
     if (!conversation) {
       return false;
@@ -36,7 +43,6 @@ export function useMessages({
     const myself = conversation.members.find(
       (member) => member.userId === currentUserId,
     );
-
     const hiddenAfterSequence = myself?.hiddenAfterSequence ?? null;
 
     if (
@@ -45,7 +51,6 @@ export function useMessages({
     ) {
       return false;
     }
-
     const existingMessages =
       messagesByConversation[message.conversationId] ?? [];
 
@@ -78,6 +83,10 @@ export function useMessages({
         ),
       };
     });
+
+    if (message.conversationId === selectedConversationId) {
+      onClearUnread(message.conversationId);
+    }
 
     onUpdateConversationPreview(message.conversationId, message.content);
 

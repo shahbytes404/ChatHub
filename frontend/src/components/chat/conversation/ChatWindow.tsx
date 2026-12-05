@@ -26,6 +26,7 @@ interface ChatWindowProps {
   onUnblockUser: (userId: string) => void;
   blockedByMe: boolean;
   focusMessageId: string | null;
+  scrollToLatest: { conversationId: string } | null;
 }
 
 export function ChatWindow({
@@ -40,6 +41,7 @@ export function ChatWindow({
   onUnblockUser,
   blockedByMe,
   focusMessageId,
+  scrollToLatest,
 }: ChatWindowProps) {
   const [draft, setDraft] = useState("");
 
@@ -106,6 +108,7 @@ export function ChatWindow({
         messages={messages}
         currentUserId={currentUserId}
         focusMessageId={focusMessageId}
+        scrollToLatest={scrollToLatest}
       />
 
       <form className={styles.composer} onSubmit={submit}>

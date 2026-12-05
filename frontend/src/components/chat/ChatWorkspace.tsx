@@ -23,6 +23,7 @@ import {
   isConversationBlocked,
 } from "../../utils/conversation-utils";
 import { useMessageSearch } from "../../hooks/useMessageSearch";
+import { useChatRealtime } from "../../hooks/useChatRealtime";
 
 interface ChatWorkspaceProps {
   session: AuthResponse;
@@ -37,6 +38,11 @@ export function ChatWorkspace({
 }: ChatWorkspaceProps) {
   const [sidebarMode, setSidebarMode] = useState<SidebarMode>("chats");
   const [focusedMessageId, setFocusedMessageId] = useState<string | null>(null);
+  const [latestScroll, setLatestScroll] = useState<{
+    conversationId: string;
+    ready: boolean;
+  } | null>(null);
+  const [connected, setConnected] = useState(false);
 
   const [listSearchOpen, setListSearchOpen] = useState(false);
 
@@ -103,9 +109,10 @@ export function ChatWorkspace({
     removeConversationMessages,
   } = useMessages({
     getConversation,
+    onUpdateConversationPreview: updateConversationPreview,
     currentUserId,
     selectedConversationId,
-    onUpdateConversationPreview: updateConversationPreview,
+    onClearUnread: clearUnread,
     onError: setError,
   });
 
@@ -114,6 +121,21 @@ export function ChatWorkspace({
     setSelectedConversationId,
     loadMessages,
     loadBlockStatus,
+    onClearUnread: clearUnread,
+  });
+
+  const { realtimeRef } = useChatRealtime({
+    accessToken: session.accessToken,
+    setConnected,
+    appendMessage,
+    conversations,
+    loadConversations,
+    removeConversation,
+    selectConversation,
+    selectedConversationId,
+    setUnreadByConversation,
+    upsertConversation: upsertConversations,
+    currentUserId,
   });
 
   const selectedConversation = useMemo(
@@ -136,6 +158,19 @@ export function ChatWorkspace({
         .includes(query),
     );
   }, [conversations, currentUserId, searchQuery]);
+
+  const connectedUsersCount = useMemo(() => {
+    if (!currentUserId) {
+      return 0;
+    }
+    const connectedUserIds = new Set<string>();
+    conversations.forEach((conversation) => {
+      conversation.members
+        .filter((member) => member.userId !== currentUserId)
+        .forEach((member) => connectedUserIds.add(member.userId));
+    });
+    return connectedUserIds.size;
+  }, [conversations, currentUserId]);
 
   const {
     sendMessage,
@@ -242,8 +277,14 @@ export function ChatWorkspace({
           currentUserName={currentUserName}
           currentUserId={currentUserId}
           selectedId={selectedConversationId}
-          onSelectConversation={(conversation) => {
-            void selectConversation(conversation);
+          onSelectConversation={async (conversation) => {
+            const request = { conversationId: conversation.id, ready: false };
+            setLatestScroll(request);
+            setFocusedMessageId(null);
+            await selectConversation(conversation);
+            setLatestScroll((current) =>
+              current === request ? { ...request, ready: true } : current,
+            );
           }}
           onNewConversation={() => {
             setPickerMode("direct");
@@ -258,6 +299,7 @@ export function ChatWorkspace({
           searchResults={searchResults}
           searchLoading={searchLoading}
           onSearchResultSelected={(result) => {
+            setLatestScroll(null);
             setFocusedMessageId(result.messageId);
             setSidebarMode("chats");
             setListSearchOpen(false);
@@ -308,6 +350,11 @@ export function ChatWorkspace({
             blockedByUserId,
           )}
           focusMessageId={focusedMessageId}
+          scrollToLatest={
+            latestScroll?.ready && latestScroll.conversationId === selectedConversationId
+              ? latestScroll
+              : null
+          }
         />
       </section>
 
