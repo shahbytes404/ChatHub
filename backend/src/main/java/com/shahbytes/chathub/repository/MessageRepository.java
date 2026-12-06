@@ -62,11 +62,13 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
             @Param("afterSequence") long afterSequence,
             Pageable pageable
     );
-
+    
+    // Zero opens the latest page. A positive cursor loads messages strictly before it.
     @Query("""
             select m from Message m 
                 where m.conversationId = :conversationId
                     and m.sequenceNumber > :hiddenAfterSequence
+                    and (:beforeSequence = 0 or m.sequenceNumber < :beforeSequence)
                         and(
                             m.senderId = :userId
                             or not exists (
@@ -90,6 +92,7 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
             @Param("userId") UUID userId,
             @Param("conversationId") UUID conversationId,
             @Param("hiddenAfterSequence") long hiddenAfterSequence,
+            @Param("beforeSequence") long beforeSequence,
             Pageable pageable
     );
 
