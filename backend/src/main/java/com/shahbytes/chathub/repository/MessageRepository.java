@@ -67,6 +67,7 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
             select m from Message m 
                 where m.conversationId = :conversationId
                     and m.sequenceNumber > :hiddenAfterSequence
+                      and (:beforeSequence = 0 or m.sequenceNumber < :beforeSequence)
                         and(
                             m.senderId = :userId
                             or not exists (
@@ -90,6 +91,7 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
             @Param("userId") UUID userId,
             @Param("conversationId") UUID conversationId,
             @Param("hiddenAfterSequence") long hiddenAfterSequence,
+            @Param("beforeSequence") long beforeSequence,
             Pageable pageable
     );
 

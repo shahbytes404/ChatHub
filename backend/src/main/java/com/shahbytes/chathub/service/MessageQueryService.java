@@ -30,7 +30,9 @@ public class MessageQueryService {
     public MessagePageResponse getMessages(
             UUID userId,
             UUID conversationId,
-            long afterSequence,
+            Long afterSequence,
+            Long beforeSequence,
+            Long aroundSequence,
             int size
     ) {
         var member = membershipService.requireMember(
@@ -56,6 +58,35 @@ public class MessageQueryService {
 
         var pageable = PageRequest.of(0, pageSize);
 
+        // around sequence
+        if (aroundSequence != null) {
+            // Imagine you click a search result for message 50.
+            // Add one to the exclusive upper bound so the older page includes the match.
+            // Before 50 gives 49, 48, 47 and leaves out the message you clicked.
+            // Before 51 gives 50, 49, 48 and includes the message you clicked.
+            // Long.MAX_VALUE is a special case. It’s the largest possible sequence number, so adding 1 would overflow.
+            // Then the code flips the first list and joins them:
+            // 48, 49, [50], 51, 52, 53
+            long beforeTarget = aroundSequence == Long.MAX_VALUE ? 0L : aroundSequence + 1;
+            var older = messageRepository.findLatestVisibleMessages(
+                    userId, conversationId, hiddenAfterSequence, beforeTarget, pageable
+            );
+            var newer = messageRepository.findVisibleMessagesAfterSequence(
+                    userId, conversationId, Math.max(aroundSequence, hiddenAfterSequence), pageable
+            );
+
+            var context = new ArrayList<>(older.getContent());
+            Collections.reverse(context);
+            context.addAll(newer.getContent());
+
+            return new MessagePageResponse(
+                    toResponses(userId, context, currentMemberIds),
+                    newer.hasNext() ? context.get(context.size() - 1).getSequenceNumber() : null,
+                    older.hasNext() ? context.get(0).getSequenceNumber() : null,
+                    older.hasNext() || newer.hasNext()
+            );
+        }
+        // after sequence
         if (afterSequence > 0) {
             /*
             afterSequence = 10
@@ -87,6 +118,7 @@ public class MessageQueryService {
             return new MessagePageResponse(
                     messages,
                     nextAfterSequence,
+                    null,
                     slice.hasNext()
             );
         }
@@ -95,6 +127,7 @@ public class MessageQueryService {
                 userId,
                 conversationId,
                 hiddenAfterSequence,
+                beforeSequence == null ? 0L : beforeSequence,
                 pageable
         );
 
@@ -102,6 +135,7 @@ public class MessageQueryService {
                 userId,
                 slice.getContent(), currentMemberIds));
 
+        // Select the closest older messages first, then return them in reading order.
         Collections.reverse(messages);
 
         Long nextAfterSequence = messages.isEmpty()
@@ -111,6 +145,7 @@ public class MessageQueryService {
         return new MessagePageResponse(
                 messages,
                 nextAfterSequence,
+                slice.hasNext() ? messages.get(0).sequenceNumber() : null,
                 slice.hasNext()
         );
 
