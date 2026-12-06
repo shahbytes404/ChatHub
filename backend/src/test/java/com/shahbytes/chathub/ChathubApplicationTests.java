@@ -91,31 +91,31 @@ class ChathubApplicationTests {
                     UUID.randomUUID().toString(), sequence, MessageType.TEXT, "Message " + sequence));
         }
 
-        var latest = messageQueries.getMessages(reader, conversationId, 0, null, null, 2);
+        var latest = messageQueries.getMessages(reader, conversationId, null, null, null, 2);
         assertEquals(List.of(6L, 7L), sequences(latest));
         assertTrue(latest.hasMore());
         assertEquals(6L, latest.nextBeforeSequence());
 
-        var older = messageQueries.getMessages(reader, conversationId, 0, latest.nextBeforeSequence(), null, 2);
+        var older = messageQueries.getMessages(reader, conversationId, null, latest.nextBeforeSequence(), null, 2);
         assertEquals(List.of(4L, 5L), sequences(older));
         assertEquals(4L, older.nextBeforeSequence());
 
-        var oldest = messageQueries.getMessages(reader, conversationId, 0, older.nextBeforeSequence(), null, 2);
+        var oldest = messageQueries.getMessages(reader, conversationId, null, older.nextBeforeSequence(), null, 2);
         assertEquals(List.of(2L), sequences(oldest));
         assertFalse(oldest.hasMore());
         assertNull(oldest.nextBeforeSequence());
 
-        var newest = messageQueries.getMessages(reader, conversationId, 4, null, null, 2);
+        var newest = messageQueries.getMessages(reader, conversationId, 4L, null, null, 2);
         assertEquals(List.of(5L, 6L), sequences(newest));
         assertEquals(6L, newest.nextAfterSequence());
         assertNull(newest.nextBeforeSequence());
 
-        var around = messageQueries.getMessages(reader, conversationId, 0, null, 4L, 1);
+        var around = messageQueries.getMessages(reader, conversationId, null, null, 4L, 1);
         assertEquals(List.of(4L, 5L), sequences(around));
         assertEquals(4L, around.nextBeforeSequence());
         assertEquals(5L, around.nextAfterSequence());
 
-        var aroundNewest = messageQueries.getMessages(reader, conversationId, 0, null, 7L, 2);
+        var aroundNewest = messageQueries.getMessages(reader, conversationId, null, null, 7L, 2);
         assertEquals(List.of(6L, 7L), sequences(aroundNewest));
         assertEquals(6L, aroundNewest.nextBeforeSequence());
         assertNull(aroundNewest.nextAfterSequence());

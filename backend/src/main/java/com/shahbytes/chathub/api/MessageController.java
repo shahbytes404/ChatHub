@@ -61,7 +61,7 @@ public class MessageController {
         }
         return messageQueryService.getMessages(
                 currentUser.id(authentication), conversationId,
-                afterSequence == null ? 0L : afterSequence, beforeSequence, aroundSequence, size
+                afterSequence, beforeSequence, aroundSequence, size
         );
     }
 

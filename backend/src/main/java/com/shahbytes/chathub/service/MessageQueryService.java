@@ -30,7 +30,7 @@ public class MessageQueryService {
     public MessagePageResponse getMessages(
             UUID userId,
             UUID conversationId,
-            long afterSequence,
+            Long afterSequence,
             Long beforeSequence,
             Long aroundSequence,
             int size
@@ -81,7 +81,7 @@ public class MessageQueryService {
             );
         }
 
-        if (afterSequence > 0) {
+        if (afterSequence != null && afterSequence > 0) {
             long effectiveAfterSequence = Math.max(
                     afterSequence,
                     hiddenAfterSequence
