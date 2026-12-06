@@ -21,12 +21,14 @@ interface HistoryState {
   nextAfterSequence: number | null;
   loading: HistoryLoading;
   loaded: boolean;
+  catchUpVersion: number;
 }
 
 export interface MessageHistoryControls {
   hasOlder: boolean;
   hasNewer: boolean;
   loading: HistoryLoading;
+  catchUpVersion: number;
   loadOlder: () => void;
   loadNewer: () => void;
 }
@@ -36,6 +38,7 @@ const emptyHistory: HistoryState = {
   nextAfterSequence: null,
   loading: null,
   loaded: false,
+  catchUpVersion: 0,
 };
 
 export function useMessages({
@@ -51,7 +54,8 @@ export function useMessages({
   const [historyByConversation, setHistoryByConversation] = useState<
     Record<string, HistoryState>
   >({});
-  const requests = useRef(new Map<string, symbol>());
+  const requests = useRef(new Map<string, { done: Promise<void> }>());
+  const syncedThrough = useRef(new Map<string, number>());
 
   const appendMessage = (
     message: ChatMessage,
@@ -74,6 +78,11 @@ export function useMessages({
       message.sequenceNumber <= hiddenAfterSequence
     ) {
       return false;
+    }
+    const cursor = syncedThrough.current.get(message.conversationId);
+    // A high sequence from realtime cannot prove that the intervening messages arrived.
+    if (cursor !== undefined && message.sequenceNumber === cursor + 1) {
+      syncedThrough.current.set(message.conversationId, message.sequenceNumber);
     }
     const existingMessages =
       messagesByConversation[message.conversationId] ?? [];
@@ -132,7 +141,8 @@ export function useMessages({
     }
 
     // Only the request that still owns this chat can apply its response or clear loading state.
-    const request = Symbol();
+    let finish = () => {};
+    const request = { done: new Promise<void>((resolve) => { finish = resolve; }) };
     requests.current.set(conversationId, request);
     const messagesAtStart = new Map(
       messagesByConversation[conversationId]?.map((message) => [
@@ -168,6 +178,10 @@ export function useMessages({
       const nextAfter = target || (loadingNewer && page.hasMore)
         ? page.nextAfterSequence ?? null
         : null;
+      if (!loadingOlder && nextAfter === null) {
+        const previous = syncedThrough.current.get(conversationId) ?? 0;
+        syncedThrough.current.set(conversationId, Math.max(previous, latestPageSequence));
+      }
 
       setMessagesByConversation((state) => {
         const byId = new Map(
@@ -201,6 +215,7 @@ export function useMessages({
             : nextAfter,
           loading: null,
           loaded: true,
+          catchUpVersion: state[conversationId].catchUpVersion,
         },
       }));
       if (
@@ -226,7 +241,77 @@ export function useMessages({
           [conversationId]: { ...state[conversationId], loading: null },
         }));
       }
+      finish();
     }
+  };
+
+  const catchUpConversation = async (conversationId: string, signal: AbortSignal) => {
+    for (let pending = requests.current.get(conversationId); pending && !signal.aborted;) {
+      await pending.done;
+      pending = requests.current.get(conversationId);
+    }
+    if (signal.aborted) return [];
+
+    let cursor = syncedThrough.current.get(conversationId) ?? 0;
+    const needsLatestPage = cursor === 0;
+    const received: ChatMessage[] = [];
+    let firstBeforeCursor: number | null = null;
+    try {
+      // A cold or empty feed needs a latest page. A known cursor can safely fetch forward.
+      for (let more = true; more && !signal.aborted;) {
+        const page = await chatApi.messages(conversationId, {
+          afterSequence: cursor || undefined,
+          size: 100,
+          signal,
+        });
+        if (signal.aborted) return [];
+
+        if (cursor === 0) firstBeforeCursor = page.nextBeforeSequence ?? null;
+        received.push(...page.messages);
+        const last = page.messages.at(-1)?.sequenceNumber ?? cursor;
+        more = cursor > 0 && page.hasMore && last > cursor;
+        cursor = last;
+      }
+    } catch (error) {
+      if (signal.aborted) return [];
+      const failure = error as { status?: number; message?: string };
+      if (failure.status === undefined || failure.status >= 500 || failure.status === 408 || failure.status === 429) {
+        // Retry from the same checkpoint when an intermediate page could not be fetched.
+        return null;
+      }
+      onError(failure.message ?? "Could not catch up on messages.");
+      return [];
+    }
+
+    if (signal.aborted) return [];
+    syncedThrough.current.set(conversationId, Math.max(syncedThrough.current.get(conversationId) ?? 0, cursor));
+    if (received.length) {
+      setMessagesByConversation((state) => {
+        const existing = state[conversationId] ?? [];
+        const byId = new Map(received.map((message) => [message.id, message]));
+        for (const message of existing) byId.set(message.id, message);
+        return {
+          ...state,
+          [conversationId]: Array.from(byId.values()).sort((left, right) => left.sequenceNumber - right.sequenceNumber),
+        };
+      });
+      setHistoryByConversation((state) => {
+        const history = state[conversationId] ?? emptyHistory;
+        // Preserve the search window and its cursors. Newer messages remain buffered behind it.
+        return {
+          ...state,
+          [conversationId]: {
+            ...history,
+            nextBeforeSequence: needsLatestPage && history.nextAfterSequence === null
+              ? history.nextBeforeSequence ?? firstBeforeCursor
+              : history.nextBeforeSequence,
+            loaded: true,
+            catchUpVersion: history.catchUpVersion + 1,
+          },
+        };
+      });
+    }
+    return received;
   };
 
   const loadMessages = async (
@@ -255,6 +340,7 @@ export function useMessages({
     hasOlder: nextBeforeSequence !== null,
     hasNewer: nextAfterSequence !== null,
     loading,
+    catchUpVersion: selectedHistory.catchUpVersion,
     loadOlder: () => {
       if (selectedConversationId && nextBeforeSequence !== null) {
         void loadMessagePage(selectedConversationId, {
@@ -273,6 +359,7 @@ export function useMessages({
 
   const removeConversationMessages = (conversationId: string) => {
     requests.current.delete(conversationId);
+    syncedThrough.current.delete(conversationId);
     setHistoryByConversation((state) => {
       const next = { ...state };
       delete next[conversationId];
@@ -303,6 +390,7 @@ export function useMessages({
     selectedMessages,
     historyControls,
     loadMessages,
+    catchUpConversation,
     appendMessage,
     removeConversationMessages,
   };

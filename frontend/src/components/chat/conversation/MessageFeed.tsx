@@ -33,6 +33,8 @@ export function MessageFeed({
   scrollToLatest,
 }: MessageFeedProps) {
   const feedRef = useRef<HTMLDivElement | null>(null);
+  const followingTail = useRef(false);
+  const displayedCatchUp = useRef(historyControls.catchUpVersion);
   // Track programmatic scrolls too, so their scroll events don't start another fetch.
   const lastScrollTop = useRef(0);
   const scrollAnchor = useRef<{ element: HTMLElement; top: number } | null>(
@@ -102,8 +104,21 @@ export function MessageFeed({
       // so it stops at the bottom.
       feed.scrollTop = feed.scrollHeight;
       lastScrollTop.current = feed.scrollTop;
+      followingTail.current = true;
     }
   }, [scrollToLatest]);
+
+  useLayoutEffect(() => {
+    const feed = feedRef.current;
+    if (displayedCatchUp.current !== historyControls.catchUpVersion) {
+      displayedCatchUp.current = historyControls.catchUpVersion;
+      // Reconnecting should only scroll to the end for someone already following it.
+      if (feed && followingTail.current && !hasNewer) {
+        feed.scrollTop = feed.scrollHeight;
+        lastScrollTop.current = feed.scrollTop;
+      }
+    }
+  }, [hasNewer, historyControls.catchUpVersion]);
 
   const loadingSearchResult = loading === "search";
   const canFocusMessage = messages.some(
@@ -124,6 +139,7 @@ export function MessageFeed({
         feed.getBoundingClientRect().top + (feed.clientHeight - height) / 2;
       feed.scrollTop += top - centeredTop;
       lastScrollTop.current = feed.scrollTop;
+      followingTail.current = feed.scrollHeight - feed.clientHeight - feed.scrollTop <= 64;
     }
   }, [focusedMessage, canFocusMessage, loadingSearchResult]);
 
@@ -191,6 +207,7 @@ export function MessageFeed({
         const feed = event.currentTarget;
         const distance = feed.scrollTop - lastScrollTop.current;
         lastScrollTop.current = feed.scrollTop;
+        followingTail.current = feed.scrollHeight - feed.clientHeight - feed.scrollTop <= 64;
         const anchor = scrollAnchor.current;
         if (loading === "older" && anchor) {
           anchor.top = anchor.element.getBoundingClientRect().top;

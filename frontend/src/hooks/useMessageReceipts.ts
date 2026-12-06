@@ -5,6 +5,7 @@ import {
 import { RECEIPT_STATES, type ReceiptState } from "../core/constants";
 import type { ChatMessage, Conversation, ConversationReadProgress, ReceiptResponse } from "../core/models";
 import { chatApi } from "../core/chat-api";
+import { loadPendingReceipts, saveReceiptChange } from "../core/pending-receipts";
 
 interface UseMessageReceiptsOptions {
   setMessagesByConversation: Dispatch<SetStateAction<Record<string, ChatMessage[]>>>;
@@ -45,19 +46,57 @@ export function useMessageReceipts({
   const reads = useRef(new Map<string, RetryState & { through: number }>());
   const deliveries = useRef(new Map<string, RetryState & { ids: Set<string> }>());
   const session = useRef<AbortController | null>(null);
+  const diskOperations = useRef(0);
   const [revision, wake] = useReducer((value: number) => value + 1, 0);
 
   useEffect(() => {
     const controller = new AbortController();
     const pendingReads = reads.current;
     const pendingDeliveries = deliveries.current;
+    diskOperations.current = currentUserId ? 1 : 0;
     session.current = controller;
+    if (currentUserId) {
+      void loadPendingReceipts(currentUserId).then((rows) => {
+        if (controller.signal.aborted) return;
+        for (const row of rows) {
+          const read = pendingReads.get(row.conversationId);
+          if (row.readThrough > (read?.through ?? 0)) {
+            pendingReads.set(row.conversationId, { through: row.readThrough, sending: false, retryAt: 0 });
+          }
+          if (row.deliveryIds.length) {
+            const ids = new Set([...(pendingDeliveries.get(row.conversationId)?.ids ?? []), ...row.deliveryIds]);
+            pendingDeliveries.set(row.conversationId, { ids, sending: false, retryAt: 0 });
+          }
+        }
+      }, () => {
+        // In-memory retries still work when browser storage is unavailable.
+      }).finally(() => {
+        if (!controller.signal.aborted) {
+          diskOperations.current--;
+          wake();
+        }
+      });
+    }
     return () => {
       controller.abort();
       pendingReads.clear();
       pendingDeliveries.clear();
     };
   }, [currentUserId]);
+
+  const persistChange = (conversationId: string, change: Parameters<typeof saveReceiptChange>[2]) => {
+    const active = session.current;
+    if (!currentUserId || !active || active.signal.aborted) return;
+
+    diskOperations.current++;
+    // Commit queued work to storage before the corresponding HTTP requests can start.
+    void saveReceiptChange(currentUserId, conversationId, change).catch(() => {}).finally(() => {
+      if (!active.signal.aborted) {
+        diskOperations.current--;
+        wake();
+      }
+    });
+  };
 
   const queueReadThrough = (conversationId: string, sequence: number) => {
     if (!unreadByConversation[conversationId]) {
@@ -73,6 +112,7 @@ export function useMessageReceipts({
     } else {
       reads.current.set(conversationId, { through: sequence, sending: false, retryAt: Date.now() + BATCH_DELAY_MS });
     }
+    persistChange(conversationId, { kind: "queueRead", through: sequence });
     wake();
   };
 
@@ -84,6 +124,7 @@ export function useMessageReceipts({
     };
     if (!pending.ids.has(messageId)) {
       deliveries.current.set(conversationId, { ...pending, ids: new Set([...pending.ids, messageId]) });
+      persistChange(conversationId, { kind: "queueDelivery", messageId });
       wake();
     }
   };
@@ -107,7 +148,7 @@ export function useMessageReceipts({
 
   const flush = useEffectEvent(() => {
     const signal = session.current?.signal;
-    if (!currentUserId || !signal || signal.aborted || !navigator.onLine) {
+    if (!currentUserId || !signal || signal.aborted || diskOperations.current || !navigator.onLine) {
       return;
     }
 
@@ -123,6 +164,7 @@ export function useMessageReceipts({
         if (signal.aborted) return;
         const latest = reads.current.get(conversationId);
         if (!latest) return;
+        if (!retry) persistChange(conversationId, { kind: "confirmRead", through: completedThrough });
         if (!retry && latest.through <= completedThrough) {
           reads.current.delete(conversationId);
         } else {
@@ -153,7 +195,10 @@ export function useMessageReceipts({
         const latest = deliveries.current.get(conversationId);
         if (!latest) return;
         const ids = new Set(latest.ids);
-        if (!retry) batch.forEach((messageId) => ids.delete(messageId));
+        if (!retry) {
+          batch.forEach((messageId) => ids.delete(messageId));
+          persistChange(conversationId, { kind: "confirmDelivery", messageIds: batch });
+        }
         if (!ids.size) {
           deliveries.current.delete(conversationId);
         } else {
@@ -188,7 +233,7 @@ export function useMessageReceipts({
 
   useEffect(() => {
     const pending = [...reads.current.values(), ...deliveries.current.values()].filter((item) => !item.sending);
-    if (!pending.length || !navigator.onLine) {
+    if (!pending.length || diskOperations.current || !navigator.onLine) {
       return;
     }
     const retryAt = Math.min(...pending.map((item) => item.retryAt));

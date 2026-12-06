@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Conversation, ConversationReadProgress } from "../core/models";
 import { chatApi } from "../core/chat-api";
 import { mergeLocalReadProgress } from "../utils/conversation-utils";
@@ -8,12 +8,36 @@ interface useConversationOptions {
   onError: (message: string) => void;
 }
 
+function withReadProgress(conversation: Conversation, userId: string, progress?: ConversationReadProgress) {
+  const member = conversation.members.find((item) => item.userId === userId);
+  if (!progress || !member || member.lastReadSequence > progress.lastReadSequence || (
+    member.lastReadSequence === progress.lastReadSequence &&
+    (conversation.unreadThroughSequence ?? 0) > progress.unreadThroughSequence
+  )) {
+    return conversation;
+  }
+
+  return {
+    ...conversation,
+    unreadCount: progress.unreadCount,
+    unreadThroughSequence: progress.unreadThroughSequence,
+    members: conversation.members.map((item) => item === member
+      ? { ...item, lastReadSequence: progress.lastReadSequence }
+      : item),
+  };
+}
+
 export function useConversations({
   currentUserId,
   onError,
 }: useConversationOptions) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const listRequests = useRef({ started: 0, applied: 0 });
+  const readProgressByConversation = useRef(new Map<string, ConversationReadProgress>());
+  useEffect(() => {
+    const snapshots = readProgressByConversation.current;
+    return () => snapshots.clear();
+  }, [currentUserId]);
 
   const getConversation = (
     conversationId: string,
@@ -42,11 +66,16 @@ export function useConversations({
             (item) => item.id === conversation.id,
           );
 
-          return mergeLocalReadProgress(
+          const merged = mergeLocalReadProgress(
             conversation,
             existingConv,
             currentUserId,
           );
+          const progress = readProgressByConversation.current.get(conversation.id);
+          const snapshotRead = conversation.members.find(({ userId }) => userId === currentUserId)?.lastReadSequence ?? 0;
+          return progress && progress.lastReadSequence > snapshotRead
+            ? withReadProgress(merged, currentUserId, progress)
+            : merged;
         }),
       );
 
@@ -70,8 +99,11 @@ export function useConversations({
       const existing = prevConv.find((item) => item.id === conversation.id);
 
       // A conversation update can arrive before the server has saved our latest read receipt.
+      const current = currentUserId && !existing
+        ? withReadProgress(conversation, currentUserId, readProgressByConversation.current.get(conversation.id))
+        : conversation;
       const merged = mergeLocalReadProgress(
-        conversation,
+        current,
         existing,
         currentUserId,
       );
@@ -109,39 +141,23 @@ export function useConversations({
       return;
     }
 
-    setConversations((items) =>
-      items.map((conversation) => {
-        if (conversation.id !== progress.conversationId) {
-          return conversation;
-        }
+    const previous = readProgressByConversation.current.get(progress.conversationId);
+    if (previous && (previous.lastReadSequence > progress.lastReadSequence || (
+      previous.lastReadSequence === progress.lastReadSequence &&
+      previous.unreadThroughSequence > progress.unreadThroughSequence
+    ))) {
+      return;
+    }
 
-        const member = conversation.members.find(({ userId }) => userId === currentUserId);
-        // HTTP responses and events from other sessions can arrive out of order.
-        if (!member || member.lastReadSequence > progress.lastReadSequence || (
-          member.lastReadSequence === progress.lastReadSequence &&
-          (conversation.unreadThroughSequence ?? 0) > progress.unreadThroughSequence
-        )) {
-          return conversation;
-        }
-
-        return {
-          ...conversation,
-          unreadCount: progress.unreadCount,
-          unreadThroughSequence: progress.unreadThroughSequence,
-          members: conversation.members.map((member) =>
-            member.userId === currentUserId
-              ? {
-                  ...member,
-                  lastReadSequence: progress.lastReadSequence,
-                }
-              : member,
-          ),
-        };
-      }),
-    );
+    // A restored receipt can finish before the conversation list returns its snapshot.
+    readProgressByConversation.current.set(progress.conversationId, progress);
+    setConversations((items) => items.map((conversation) => conversation.id === progress.conversationId
+      ? withReadProgress(conversation, currentUserId, progress)
+      : conversation));
   };
 
   const removeConversation = (conversationId: string) => {
+    readProgressByConversation.current.delete(conversationId);
     setConversations((prevConv) =>
       prevConv.filter((conv) => conv.id !== conversationId),
     );
