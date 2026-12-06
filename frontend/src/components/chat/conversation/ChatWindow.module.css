@@ -30,6 +30,20 @@
   line-height: 1.15;
 }
 
+.chatStatus {
+  margin: 3px 0 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chatStatusActive {
+  color: light-dark(#0b6f62, var(--accent));
+}
+
 .chatEmpty {
   display: grid;
   place-items: center;

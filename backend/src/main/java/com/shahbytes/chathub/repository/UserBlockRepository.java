@@ -16,23 +16,14 @@ public interface UserBlockRepository extends JpaRepository<UserBlock, UUID> {
     void deleteByBlockerIdAndBlockedId(UUID blockerId, UUID blockedId);
 
     @Query("""
-            select ub.blockedId from UserBlock ub
-                    where ub.blockerId = :blockerId
-                            and ub.blockedId in :recipientIds
+            select distinct case when block.blockerId = :userId then block.blockedId else block.blockerId end
+            from UserBlock block
+            where (block.blockerId = :userId and block.blockedId in :peerIds)
+               or (block.blockedId = :userId and block.blockerId in :peerIds)
             """)
-    List<UUID> findBlockedRecipientIds(
-            @Param("blockerId") UUID blockerId,
-            @Param("recipientIds") Collection<UUID> recipientIds
-    );
-
-    @Query("""
-            select ub.blockerId from UserBlock ub
-                    where ub.blockedId = :blockedId
-                            and ub.blockerId in :recipientIds
-            """)
-    List<UUID> findRecipientsWhoBlockedSender(
-            @Param("blockedId") UUID blockedId,
-            @Param("recipientIds") Collection<UUID> recipientIds
+    List<UUID> findBlockedPeers(
+            @Param("userId") UUID userId,
+            @Param("peerIds") Collection<UUID> peerIds
     );
 
 

@@ -41,11 +41,13 @@ public class ChatWebSocketController {
     public void typing(
             Principal principal,
             @DestinationVariable UUID conversationId,
+            StompHeaderAccessor accessor,
             @Valid TypingEvent event
     ) {
         typingService.update(
                 userId(principal),
                 conversationId,
+                accessor.getSessionId(),
                 event.typing()
         );
     }

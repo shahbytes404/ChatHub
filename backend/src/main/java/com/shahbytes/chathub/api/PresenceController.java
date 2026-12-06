@@ -8,16 +8,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping(
-        "/api/conversations/{conversationId}/presence"
-)
 @RequiredArgsConstructor
 public class PresenceController {
 
@@ -27,28 +23,34 @@ public class PresenceController {
 
     private final PresenceService presenceService;
 
-    @GetMapping("/{userId}")
+    @GetMapping("/api/presence/contacts")
+    public List<PresenceResponse> contacts(Authentication authentication) {
+        return presenceService.contacts(currentUser.id(authentication));
+    }
+
+    @GetMapping("/api/conversations/{conversationId}/presence/{userId}")
     public PresenceResponse get(
             Authentication authentication,
             @PathVariable UUID conversationId,
             @PathVariable UUID userId
     ) {
-        membershipService.requireMember(conversationId, currentUser.id(authentication));
+        var viewerId = currentUser.id(authentication);
+        membershipService.requireMember(conversationId, viewerId);
 
         membershipService.requireMember(
                 conversationId, userId
         );
 
-        return presenceService.get(userId);
+        return presenceService.get(viewerId, userId);
     }
 
-    @GetMapping
+    @GetMapping("/api/conversations/{conversationId}/presence")
     public List<PresenceResponse> list(
             Authentication authentication,
             @PathVariable UUID conversationId
     ) {
-        membershipService.requireMember(conversationId, currentUser.id(authentication));
-
-        return presenceService.list(conversationId);
+        var viewerId = currentUser.id(authentication);
+        membershipService.requireMember(conversationId, viewerId);
+        return presenceService.list(viewerId, conversationId);
     }
 }

@@ -87,6 +87,15 @@ export class RealtimeClient {
     this.client = null;
   }
 
+  publishTyping(conversationId: string, typing: boolean) {
+    if (!this.client?.connected) return;
+    this.client.publish({
+      destination: `/app/conversations/${conversationId}/typing`,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ typing }),
+    });
+  }
+
   private capture(message: IMessage) {
     const event = JSON.parse(message.body) as RealtimeEvent;
     this.eventHandler?.(event);

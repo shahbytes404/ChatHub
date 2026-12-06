@@ -16,7 +16,7 @@ interface ConversationListProps {
   allConversations: Conversation[];
   sidebarMode: SidebarMode;
   selectedId: string | null;
-  onlineCount: number;
+  onlineCount: number | null;
   totalCount: number;
   currentUserId?: string;
   currentUserName: string;
@@ -74,7 +74,9 @@ export function ConversationList({
           <p className="muted">
             {sidebarMode === "search"
               ? "Search across all messages"
-              : `${onlineCount} online of ${totalCount} contacts`}
+              : onlineCount === null
+                ? `${totalCount} contacts`
+                : `${onlineCount} online of ${totalCount} contacts`}
           </p>
         </div>
 

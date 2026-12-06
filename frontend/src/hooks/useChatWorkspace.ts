@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { AuthResponse } from "../core/models";
 import { useConversations } from "./useConversations";
 import { useChatSelection } from "./useChatSelection";
@@ -8,6 +8,12 @@ import { useChatActions } from "./useChatActions";
 import { useBlockStatus } from "./useBlockStatus";
 import { useChatRealtime } from "./useChatRealtime";
 import { useMessageReceipts } from "./useMessageReceipts";
+import { useContactPresence } from "./useContactPresence";
+import { useTypingIndicators } from "./useTypingIndicators";
+import { useTypingPublisher } from "./useTypingPublisher";
+import { useReconnectCatchUp } from "./useReconnectCatchUp";
+import { isConversationBlocked } from "../utils/conversation-utils";
+import { getChatStatus } from "../utils/presence-utils";
 
 interface UseChatWorkspaceOptions {
   accessToken: AuthResponse["accessToken"];
@@ -25,7 +31,6 @@ export function useChatWorkspace({
     string | null
   >(null);
   const selectionVersion = useRef(0);
-  const catchUpRequest = useRef<AbortController | null>(null);
 
   const {
     conversations,
@@ -39,6 +44,16 @@ export function useChatWorkspace({
 
   const { blockedByUserId, loadBlockStatus, updateBlockedState } =
     useBlockStatus(currentUserId);
+  const { presenceByUser, onlineCount, totalContacts } = useContactPresence(
+    conversations, currentUserId, connected, blockedByUserId,
+  );
+  const selectedConversation = useMemo(
+    () => conversations.find(({ id }) => id === selectedConversationId) ?? null,
+    [conversations, selectedConversationId],
+  );
+  const { typingNames, applyTypingEvent } = useTypingIndicators(selectedConversation, currentUserId, blockedByUserId);
+  const blockedByMe = isConversationBlocked(selectedConversation, currentUserId, blockedByUserId);
+  const chatStatus = getChatStatus(selectedConversation, currentUserId, presenceByUser, typingNames, blockedByMe);
 
   const {
     messagesByConversation,
@@ -73,17 +88,7 @@ export function useChatWorkspace({
       onReadProgress: applyReadProgress,
     });
 
-  const { selectConversation } = useChatSelection({
-    setSelectedConversationId: (conversationId) => {
-      catchUpRequest.current?.abort();
-      selectionVersion.current += 1;
-      setSelectedConversationId(conversationId);
-    },
-    loadMessages,
-    loadBlockStatus,
-  });
-
-  useChatRealtime({
+  const { publishTyping } = useChatRealtime({
     accessToken,
     setConnected,
     appendMessage,
@@ -95,9 +100,11 @@ export function useChatWorkspace({
     applyReceiptEvent,
     queueDelivered,
     applyReadProgress,
+    applyTypingEvent,
   });
+  const onTypingChange = useTypingPublisher(selectedConversationId, connected, publishTyping);
 
-  const catchUpOpenConversation = useEffectEvent(async (signal: AbortSignal) => {
+  const cancelCatchUp = useReconnectCatchUp(connected, async (signal) => {
     if (!selectedConversationId) return true;
     const conversationId = selectedConversationId;
     const cachedIds = new Set(messagesByConversation[conversationId]?.map((message) => message.id));
@@ -113,44 +120,15 @@ export function useChatWorkspace({
     return true;
   });
 
-  useEffect(() => {
-    if (!connected) return;
-    const controller = new AbortController();
-    catchUpRequest.current = controller;
-    let retry: number | undefined;
-    const run = async () => {
-      if (controller.signal.aborted) return;
-      const done = await catchUpOpenConversation(controller.signal);
-      if (!done && !controller.signal.aborted) retry = window.setTimeout(() => void run(), 2_000);
-    };
-    void run();
-    return () => {
-      controller.abort();
-      window.clearTimeout(retry);
-      catchUpRequest.current = null;
-    };
-  }, [connected]);
-
-  const selectedConversation = useMemo(
-    () =>
-      conversations.find(
-        (conversation) => conversation.id === selectedConversationId,
-      ) ?? null,
-    [conversations, selectedConversationId],
-  );
-
-  const connectedUsersCount = useMemo(() => {
-    if (!currentUserId) {
-      return 0;
-    }
-    const connectedUserIds = new Set<string>();
-    conversations.forEach((conversation) => {
-      conversation.members
-        .filter((member) => member.userId !== currentUserId)
-        .forEach((member) => connectedUserIds.add(member.userId));
-    });
-    return connectedUserIds.size;
-  }, [conversations, currentUserId]);
+  const { selectConversation } = useChatSelection({
+    setSelectedConversationId: (conversationId) => {
+      cancelCatchUp();
+      selectionVersion.current += 1;
+      setSelectedConversationId(conversationId);
+    },
+    loadMessages,
+    loadBlockStatus,
+  });
 
   const {
     sendMessage: sendChatMessage,
@@ -187,10 +165,13 @@ export function useChatWorkspace({
     selectedMessages,
     historyControls,
     selectConversation,
-    connectedUsersCount,
+    onlineCount,
+    totalContacts,
+    chatStatus,
+    onTypingChange,
     unreadByConversation,
     queueReadThrough,
-    blockedByUserId,
+    blockedByMe,
     sendMessage,
     deleteConversation,
     executePickedUser,

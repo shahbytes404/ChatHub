@@ -62,6 +62,14 @@ public interface ConversationMemberRepository extends JpaRepository<Conversation
     boolean existsByConversationIdAndUserId(UUID conversationId, UUID userId);
 
     @Query("""
+            select distinct peer.userId
+            from ConversationMember viewer
+            join ConversationMember peer on peer.conversationId = viewer.conversationId
+            where viewer.userId = :userId and peer.userId <> :userId
+            """)
+    List<UUID> findContactIds(@Param("userId") UUID userId);
+
+    @Query("""
                 select cm.userId from ConversationMember cm
                     where cm.conversationId = :conversationId
                         and cm.userId <> :senderId

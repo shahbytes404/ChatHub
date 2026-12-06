@@ -7,6 +7,7 @@ import type {
 import type { MessageHistoryControls } from "../../../hooks/useMessages";
 import { useMemo, useState } from "react";
 import { getConversationTitle } from "../../../utils/conversation-utils";
+import type { ChatStatus } from "../../../utils/presence-utils";
 import { MessageFeed } from "./MessageFeed";
 import { ChatToolbar } from "./ChatToolbar";
 import type { SubmitEvent } from "react";
@@ -18,6 +19,8 @@ interface ChatWindowProps {
   historyControls: MessageHistoryControls;
   currentUserId?: string;
   onSendMessage: (content: string) => void;
+  onTypingChange: (hasText: boolean) => void;
+  chatStatus: ChatStatus | null;
   onReadThrough: (conversationId: string, sequence: number) => void;
   onAddPeople: () => void;
   onRenameGroup: (
@@ -41,6 +44,8 @@ export function ChatWindow({
   historyControls,
   currentUserId,
   onSendMessage,
+  onTypingChange,
+  chatStatus,
   onReadThrough,
   onAddPeople,
   onRenameGroup,
@@ -63,14 +68,19 @@ export function ChatWindow({
   const canSendMessages =
     !!conversation && !(conversation.type === "DIRECT" && blockedByMe);
 
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const sendDraft = () => {
     const content = draft.trim();
     if (!content || !canSendMessages) {
       return;
     }
     onSendMessage(content);
+    onTypingChange(false);
     setDraft("");
+  };
+
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    sendDraft();
   };
 
   if (!conversation) {
@@ -90,6 +100,11 @@ export function ChatWindow({
       </span>
       <div className={styles.chatTitleCopy}>
         <h2 className={styles.chatName}>{title}</h2>
+        {chatStatus && (
+          <p className={`${styles.chatStatus} ${chatStatus.active ? styles.chatStatusActive : ""}`}>
+            {chatStatus.text}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -133,14 +148,13 @@ export function ChatWindow({
           onChange={(event) => {
             const value = event.target.value;
             setDraft(value);
+            onTypingChange(Boolean(value.trim()));
           }}
+          onBlur={() => onTypingChange(false)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
-              if (draft.trim() && canSendMessages) {
-                onSendMessage(draft.trim());
-                setDraft("");
-              }
+              sendDraft();
             }
           }}
         />

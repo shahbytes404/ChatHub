@@ -95,31 +95,15 @@ public class MessageService {
             throw new NotFoundException("No recipients found for the sender");
         }
 
-        var senderBlockedRecipientIds =
-                userBlockRepository.findBlockedRecipientIds(
-                        senderId, recipientIds
-                );
-
-        var recipientsWhoBlockedSender =
-                userBlockRepository.findRecipientsWhoBlockedSender(
-                        senderId,
-                        recipientIds
-                );
+        var blockedRecipientIds = new HashSet<>(userBlockRepository.findBlockedPeers(senderId, recipientIds));
 
         var conversation = conversationRepository.findByIdForUpdate(conversationId)
                 .orElseThrow(() ->
                         new NotFoundException("Conversation not found"));
 
-        if (conversation.getType() == ConversationType.DIRECT
-                && (
-                !recipientsWhoBlockedSender.isEmpty()
-                        || !senderBlockedRecipientIds.isEmpty()
-        )) {
+        if (conversation.getType() == ConversationType.DIRECT && !blockedRecipientIds.isEmpty()) {
             throw new ConflictException("You cannot send messages to this user");
         }
-
-        var blockedRecipientIds = new HashSet<>(senderBlockedRecipientIds);
-        blockedRecipientIds.addAll(recipientsWhoBlockedSender);
 
         var deliverableRecipientIds = recipientIds.stream()
                 .filter(recipientId -> !blockedRecipientIds.contains(recipientId))

@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useRef,
@@ -27,6 +28,7 @@ interface UseChatRealtimeOptions {
   queueDelivered: (conversationId: string, messageId: string) => void;
   applyReadProgress: (progress: ConversationReadProgress) => void;
   applyReceiptEvent: (conversationId: string, receipt: ReceiptResponse) => void;
+  applyTypingEvent: (event: RealtimeEvent) => void;
 }
 
 export function useChatRealtime({
@@ -41,6 +43,7 @@ export function useChatRealtime({
   queueDelivered,
   applyReadProgress,
   applyReceiptEvent,
+  applyTypingEvent,
 }: UseChatRealtimeOptions) {
   const realtimeRef = useRef<RealtimeClient | null>(null);
 
@@ -149,6 +152,7 @@ export function useChatRealtime({
 
       case REALTIME_EVENTS.TYPING_STARTED:
       case REALTIME_EVENTS.TYPING_STOPPED:
+        applyTypingEvent(event);
         break;
     }
   });
@@ -189,7 +193,9 @@ export function useChatRealtime({
     };
   }, [accessToken, setConnected]);
 
-  return {
-    realtimeRef,
-  };
+  const publishTyping = useCallback((conversationId: string, typing: boolean) => {
+    realtimeRef.current?.publishTyping(conversationId, typing);
+  }, []);
+
+  return { publishTyping };
 }

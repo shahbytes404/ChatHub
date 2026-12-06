@@ -55,6 +55,17 @@ export interface RealtimeEvent {
   occurredAt: string;
 }
 
+export interface Presence {
+  userId: string;
+  online: boolean;
+  lastSeenAt?: string | null;
+}
+
+export interface TypingPayload {
+  sessionId?: string;
+  expiresInSeconds?: number;
+}
+
 export interface DeleteConversationAction {
   conversation: Conversation;
   permanent: boolean;

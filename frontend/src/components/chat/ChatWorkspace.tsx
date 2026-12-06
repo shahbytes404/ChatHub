@@ -14,10 +14,7 @@ import { ConversationList } from "./sidebar/ConversationList";
 import { ChatWindow } from "./conversation/ChatWindow";
 import { MEMBER_ROLES } from "../../core/constants";
 import { ContactPicker } from "./contacts/ContactPicker";
-import {
-  getConversationTitle,
-  isConversationBlocked,
-} from "../../utils/conversation-utils";
+import { getConversationTitle } from "../../utils/conversation-utils";
 import { useMessageSearch } from "../../hooks/useMessageSearch";
 
 interface ChatWorkspaceProps {
@@ -50,8 +47,6 @@ export function ChatWorkspace({
 
   const [showContactPicker, setShowContactPicker] = useState(false);
 
-  const onlineCount = 5;
-
   const {
     searchQuery,
     setSearchQuery,
@@ -71,10 +66,13 @@ export function ChatWorkspace({
     selectedMessages,
     historyControls,
     selectConversation,
-    connectedUsersCount,
+    onlineCount,
+    totalContacts,
+    chatStatus,
+    onTypingChange,
     unreadByConversation,
     queueReadThrough,
-    blockedByUserId,
+    blockedByMe,
     sendMessage,
     deleteConversation,
     executePickedUser,
@@ -153,7 +151,7 @@ export function ChatWorkspace({
           allConversations={conversations}
           sidebarMode={sidebarMode}
           onlineCount={onlineCount}
-          totalCount={connectedUsersCount}
+          totalCount={totalContacts}
           currentUserName={currentUserName}
           currentUserId={currentUserId}
           selectedId={selectedConversationId}
@@ -200,6 +198,8 @@ export function ChatWorkspace({
           messages={selectedMessages}
           historyControls={historyControls}
           onReadThrough={queueReadThrough}
+          onTypingChange={onTypingChange}
+          chatStatus={chatStatus}
           currentUserId={currentUserId}
           onSendMessage={async (content) => {
             const message = await sendMessage(content);
@@ -224,11 +224,7 @@ export function ChatWorkspace({
           onUnblockUser={(userId) => {
             void unblockUser(userId);
           }}
-          blockedByMe={isConversationBlocked(
-            selectedConversation,
-            currentUserId,
-            blockedByUserId,
-          )}
+          blockedByMe={blockedByMe}
           focusedMessage={
             focusedMessage?.conversationId === selectedConversationId
               ? focusedMessage

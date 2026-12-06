@@ -10,6 +10,7 @@ import type {
   ErrorResponse,
   MessagePage,
   MessageSearchResult,
+  Presence,
   UserSummary,
 } from "./models";
 
@@ -91,6 +92,10 @@ class ChatApi {
 
   conversations() {
     return this.request<Conversation[]>("/conversations");
+  }
+
+  contactPresence(signal: AbortSignal) {
+    return this.request<Presence[]>("/presence/contacts", { signal });
   }
 
   markConversationRead(conversationId: string, throughSequence: number, signal: AbortSignal) {

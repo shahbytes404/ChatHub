@@ -3,6 +3,7 @@ package com.shahbytes.chathub;
 import com.shahbytes.chathub.api.dto.response.ConversationResponse;
 import com.shahbytes.chathub.api.dto.response.MessagePageResponse;
 import com.shahbytes.chathub.api.dto.response.MessageResponse;
+import com.shahbytes.chathub.api.dto.response.PresenceResponse;
 import com.shahbytes.chathub.domain.Conversation;
 import com.shahbytes.chathub.domain.ConversationMember;
 import com.shahbytes.chathub.domain.Message;
@@ -21,12 +22,14 @@ import com.shahbytes.chathub.repository.UserAccountRepository;
 import com.shahbytes.chathub.repository.UserBlockRepository;
 import com.shahbytes.chathub.service.MessageQueryService;
 import com.shahbytes.chathub.service.ConversationService;
+import com.shahbytes.chathub.service.PresenceService;
 import com.shahbytes.chathub.service.ReceiptService;
 import com.shahbytes.chathub.security.JwtService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.messaging.converter.ByteArrayMessageConverter;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -66,6 +69,8 @@ class ChathubApplicationTests {
     @Autowired private OutboxRepository outbox;
     @Autowired private JwtService jwt;
     @Autowired private SimpMessagingTemplate broker;
+    @Autowired private PresenceService presence;
+    @Autowired private StringRedisTemplate redis;
     @LocalServerPort private int port;
 
     @Test
@@ -207,6 +212,60 @@ class ChathubApplicationTests {
         var update = events.stream().filter(event -> event.getEventType().equals("CONVERSATION_READ_PROGRESS")).toList();
         assertEquals(1, update.size());
         assertTrue(update.get(0).getPayloadJson().contains("\"targetUserId\":\"" + reader + "\""));
+    }
+
+    @Test
+    @Transactional
+    void listsEachVisibleContactOnce() {
+        var viewer = createUser("Viewer");
+        var visible = createUser("Visible");
+        var blocked = createUser("Blocked");
+        var blocker = createUser("Blocker");
+        var first = conversations.save(new Conversation(ConversationType.GROUP, "First", viewer)).getId();
+        var second = conversations.save(new Conversation(ConversationType.GROUP, "Second", viewer)).getId();
+        for (var chat : List.of(first, second)) {
+            members.save(new ConversationMember(chat, viewer, MemberRole.OWNER));
+            members.save(new ConversationMember(chat, visible, MemberRole.MEMBER));
+            members.save(new ConversationMember(chat, blocked, MemberRole.MEMBER));
+            members.save(new ConversationMember(chat, blocker, MemberRole.MEMBER));
+        }
+        blocks.save(new UserBlock(viewer, blocked));
+        blocks.save(new UserBlock(blocker, viewer));
+
+        assertEquals(List.of(new PresenceResponse(visible, false, null)), presence.contacts(viewer));
+    }
+
+    @Test
+    void expiresOnePresenceSessionWithoutAffectingAnother() {
+        var user = UUID.randomUUID();
+        var sessionsKey = "presence:user:" + user + ":session-expiries";
+        var lastSeenKey = "presence:user:" + user + ":last-seen";
+        try {
+            presence.connected(user, "expired-tab");
+            presence.connected(user, "active-tab");
+            // Advance only one tab's expiry without waiting for the Redis key to expire.
+            redis.opsForZSet().add(sessionsKey, "expired-tab", 0);
+            presence.heartbeat(user, "active-tab");
+            assertTrue(presence.isOnline(user));
+            assertNull(redis.opsForZSet().score(sessionsKey, "expired-tab"));
+
+            presence.connected(user, "expired-tab");
+            redis.opsForZSet().add(sessionsKey, "expired-tab", 0);
+            presence.disconnected(user, "active-tab");
+            var offline = presence.get(user, user);
+            assertFalse(offline.online());
+            assertNotNull(offline.lastSeenAt());
+
+            presence.disconnected(user, "expired-tab");
+            assertEquals(offline, presence.get(user, user));
+
+            presence.connected(user, "lost-connection");
+            var online = presence.get(user, user);
+            redis.opsForZSet().add(sessionsKey, "lost-connection", 0);
+            assertEquals(new PresenceResponse(user, false, online.lastSeenAt()), presence.get(user, user));
+        } finally {
+            redis.delete(List.of(sessionsKey, lastSeenKey));
+        }
     }
 
     @Test
