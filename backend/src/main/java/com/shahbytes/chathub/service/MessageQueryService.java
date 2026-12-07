@@ -100,15 +100,12 @@ public class MessageQueryService {
                     currentMemberIds
             );
 
-            Long nextAfterSequence = messages.isEmpty()
-                    ? null
-                    : messages.get(messages.size() - 1).sequenceNumber();
-
+            boolean hasNewer = slice.hasNext();
             return new MessagePageResponse(
                     messages,
-                    nextAfterSequence,
+                    hasNewer ? messages.get(messages.size() - 1).sequenceNumber() : null,
                     null,
-                    slice.hasNext()
+                    hasNewer
             );
         }
 
@@ -127,15 +124,12 @@ public class MessageQueryService {
         // Select the closest older messages first, then return them in reading order.
         Collections.reverse(messages);
 
-        Long nextAfterSequence = messages.isEmpty()
-                ? null
-                : messages.get(messages.size() - 1).sequenceNumber();
-
+        boolean hasOlder = slice.hasNext();
         return new MessagePageResponse(
                 messages,
-                nextAfterSequence,
-                slice.hasNext() ? messages.get(0).sequenceNumber() : null,
-                slice.hasNext()
+                null,
+                hasOlder ? messages.get(0).sequenceNumber() : null,
+                hasOlder
         );
 
     }

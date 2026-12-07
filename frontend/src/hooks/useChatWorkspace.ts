@@ -38,15 +38,11 @@ export function useChatWorkspace({
   const { blockedByUserId, loadBlockStatus, updateBlockedState } =
     useBlockStatus(currentUserId);
 
-  const {
-    unreadByConversation,
-    setUnreadByConversation,
-    clearUnread,
-    refreshUnread,
-  } = useUnreadMessages({
-    currentUserId,
-    getConversation,
-  });
+  const { unreadByConversation, setUnreadByConversation, clearUnread } =
+    useUnreadMessages({
+      currentUserId,
+      getConversation,
+    });
 
   const {
     setMessagesByConversation,
@@ -54,6 +50,7 @@ export function useChatWorkspace({
     loadMessages,
     appendMessage,
     removeConversationMessages,
+    messagePagingControls,
   } = useMessages({
     getConversation,
     onUpdateConversationPreview: updateConversationPreview,
@@ -166,5 +163,6 @@ export function useChatWorkspace({
     removeGroupMember,
     blockUser,
     unblockUser,
+    messagePagingControls,
   };
 }

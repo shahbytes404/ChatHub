@@ -112,7 +112,7 @@ export function useChatActions({
           .join("|") === expectedMembers,
     );
 
-    // Reopen the existing chat so its message history stays with the conversation.
+    // Reopen the existing chat so the conversation keeps its earlier messages.
     if (existing) {
       selectConversation(existing);
       return;

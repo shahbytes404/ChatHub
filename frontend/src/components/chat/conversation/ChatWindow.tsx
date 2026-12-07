@@ -1,16 +1,21 @@
 import { Send, Users } from "lucide-react";
-import { CONVERSATION_TYPES } from "../../../core/constants";
-import type { ChatMessage, Conversation } from "../../../core/models";
-import { useEffect, useMemo, useState } from "react";
+import type {
+  ChatMessage,
+  Conversation,
+  MessagePagingControls,
+  MessageSearchResult,
+} from "../../../core/models";
+import type { SubmitEvent } from "react";
+import { useMemo, useState } from "react";
 import { getConversationTitle } from "../../../utils/conversation-utils";
 import { MessageFeed } from "./MessageFeed";
 import { ChatToolbar } from "./ChatToolbar";
-import type { SubmitEvent } from "react";
 import styles from "./ChatWindow.module.css";
 
 interface ChatWindowProps {
   conversation: Conversation | null;
   messages: ChatMessage[];
+  messagePagingControls: MessagePagingControls;
   currentUserId?: string;
   onSendMessage: (content: string) => void;
   onAddPeople: () => void;
@@ -25,7 +30,7 @@ interface ChatWindowProps {
   onBlockUser: (userId: string) => void;
   onUnblockUser: (userId: string) => void;
   blockedByMe: boolean;
-  focusMessageId: string | null;
+  focusedMessage: MessageSearchResult | null;
   scrollToLatest: { conversationId: string } | null;
 }
 
@@ -40,8 +45,9 @@ export function ChatWindow({
   onBlockUser,
   onUnblockUser,
   blockedByMe,
-  focusMessageId,
+  focusedMessage,
   scrollToLatest,
+  messagePagingControls,
 }: ChatWindowProps) {
   const [draft, setDraft] = useState("");
 
@@ -99,15 +105,17 @@ export function ChatWindow({
         }
         onBlockUser={onBlockUser}
         onUnblockUser={onUnblockUser}
-        blockedByMe={blockedByMe}>
+        blockedByMe={blockedByMe}
+      >
         {headerTitle}
       </ChatToolbar>
 
       <MessageFeed
         conversation={conversation}
         messages={messages}
+        messagePagingControls={messagePagingControls}
         currentUserId={currentUserId}
-        focusMessageId={focusMessageId}
+        focusedMessage={focusedMessage}
         scrollToLatest={scrollToLatest}
       />
 
@@ -136,7 +144,8 @@ export function ChatWindow({
           className={styles.sendButton}
           type="submit"
           title="Send message"
-          disabled={!draft.trim() || !canSendMessages}>
+          disabled={!draft.trim() || !canSendMessages}
+        >
           <Send size={20} />
         </button>
       </form>

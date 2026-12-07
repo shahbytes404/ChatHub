@@ -93,11 +93,28 @@ class ChatApi {
     return this.request<Conversation[]>("/conversations");
   }
 
-  messages(conversationId: string, afterSequence = 0, size = 80) {
+  messages(
+    conversationId: string,
+    options: {
+      afterSequence?: number;
+      beforeSequence?: number;
+      aroundSequence?: number;
+      size?: number;
+      signal?: AbortSignal;
+    } = {},
+  ) {
+    const {
+      afterSequence,
+      beforeSequence,
+      aroundSequence,
+      size = 10,
+      signal,
+    } = options;
     return this.request<MessagePage>(
       `/conversations/${conversationId}/messages`,
       {
-        query: { afterSequence, size },
+        query: { afterSequence, beforeSequence, aroundSequence, size },
+        signal,
       },
     );
   }

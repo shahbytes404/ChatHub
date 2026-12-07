@@ -8,7 +8,7 @@ import { getConversationTitle } from "../../../utils/conversation-utils";
 import { formatShortTime } from "../../../utils/utils";
 
 import styles from "./ConversationList.module.css";
-import "./ChatList.module.css";
+import chatStyles from "./ChatList.module.css";
 
 interface ChatListProps {
   conversations: Conversation[];
@@ -37,6 +37,7 @@ export function ChatList({
 
   return conversations.map((conversation) => {
     const title = getConversationTitle(conversation, currentUserId);
+    const unreadCount = unreadByConversation[conversation.id] ?? 0;
     const canDeletePermanently =
       conversation.type === "GROUP" &&
       conversation.members.find((member) => member.userId === currentUserId)
@@ -53,25 +54,31 @@ export function ChatList({
             event.preventDefault();
             onSelectConversation(conversation);
           }
-        }}>
+        }}
+      >
         <span className="avatar">{title.slice(0, 1).toUpperCase() || "C"}</span>
-        <span className={styles.conversationCopy}>
+        <span className={`${styles.conversationCopy} ${chatStyles.copy}`}>
           <span className={styles.conversationTopline}>
             <strong className={styles.conversationName}>{title}</strong>
             <span className={styles.conversationTime}>
               {formatShortTime(conversation.createdAt)}
             </span>
           </span>
-          <small className={`${styles.conversationPreview} muted`}>
-            {conversation.latestMessagePreview || "No messages yet"}
-          </small>
+          <span className={chatStyles.previewRow}>
+            <small className={`${styles.conversationPreview} muted`}>
+              {conversation.latestMessagePreview || "No messages yet"}
+            </small>
+            {unreadCount > 0 && (
+              <span
+                className={chatStyles.unreadBadge}
+                title={`${unreadCount} unread ${unreadCount === 1 ? "message" : "messages"}`}
+              >
+                {unreadCount}
+              </span>
+            )}
+          </span>
         </span>
         <span className={styles.rowActions}>
-          {(unreadByConversation[conversation.id] ?? 0) > 0 ? (
-            <span className="unread-badge">
-              {unreadByConversation[conversation.id]}
-            </span>
-          ) : null}
           <button
             className="icon-button danger ghost"
             type="button"
@@ -85,7 +92,8 @@ export function ChatList({
               setDeleteMenuConversationId((current) =>
                 current === conversation.id ? null : conversation.id,
               );
-            }}>
+            }}
+          >
             <Trash2 size={17} />
           </button>
 
@@ -93,14 +101,16 @@ export function ChatList({
           canDeletePermanently ? (
             <div
               className={styles.deleteMenu}
-              onClick={(event) => event.stopPropagation()}>
+              onClick={(event) => event.stopPropagation()}
+            >
               <button
                 type="button"
                 className={styles.deleteMenuItem}
                 onClick={() => {
                   setDeleteMenuConversationId(null);
                   onDeleteConversation({ conversation, permanent: false });
-                }}>
+                }}
+              >
                 Delete conversation
               </button>
               <button
@@ -109,7 +119,8 @@ export function ChatList({
                 onClick={() => {
                   setDeleteMenuConversationId(null);
                   onDeleteConversation({ conversation, permanent: true });
-                }}>
+                }}
+              >
                 Delete group
               </button>
             </div>

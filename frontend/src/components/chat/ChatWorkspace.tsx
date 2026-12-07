@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import type {
   AuthResponse,
+  Conversation,
+  MessageSearchResult,
   PickerMode,
   SidebarMode,
   ThemeMode,
@@ -30,7 +32,8 @@ export function ChatWorkspace({
   onToggleTheme,
 }: ChatWorkspaceProps) {
   const [sidebarMode, setSidebarMode] = useState<SidebarMode>("chats");
-  const [focusedMessageId, setFocusedMessageId] = useState<string | null>(null);
+  const [focusedMessage, setFocusedMessage] =
+    useState<MessageSearchResult | null>(null);
   const [latestScroll, setLatestScroll] = useState<{
     conversationId: string;
     ready: boolean;
@@ -66,6 +69,7 @@ export function ChatWorkspace({
     selectedConversation,
     selectedConversationId,
     selectedMessages,
+    messagePagingControls,
     selectConversation,
     connectedUsersCount,
     unreadByConversation,
@@ -104,6 +108,17 @@ export function ChatWorkspace({
       (member) => member.userId === currentUserId,
     )?.role === MEMBER_ROLES.OWNER;
 
+  const openLatestConversation = async (conversation: Conversation) => {
+    const request = { conversationId: conversation.id, ready: false };
+    setLatestScroll(request);
+    setFocusedMessage(null);
+    await selectConversation(conversation);
+    // A later chat selection may have replaced this scroll request while the page was loading.
+    setLatestScroll((current) =>
+      current === request ? { ...request, ready: true } : current,
+    );
+  };
+
   return (
     <main className={styles.appShell}>
       <WorkspaceRail
@@ -115,7 +130,7 @@ export function ChatWorkspace({
           setSidebarMode("chats");
           setListSearchOpen(false);
           clearSearch();
-          setFocusedMessageId(null);
+          setFocusedMessage(null);
         }}
         onShowSearch={() => setSidebarMode("search")}
       />
@@ -124,7 +139,8 @@ export function ChatWorkspace({
         <button
           className={styles.toast}
           type="button"
-          onClick={() => setError("")}>
+          onClick={() => setError("")}
+        >
           {error}
         </button>
       ) : null}
@@ -144,7 +160,7 @@ export function ChatWorkspace({
           onSelectConversation={async (conversation) => {
             const request = { conversationId: conversation.id, ready: false };
             setLatestScroll(request);
-            setFocusedMessageId(null);
+            setFocusedMessage(null);
             await selectConversation(conversation);
             setLatestScroll((current) =>
               current === request ? { ...request, ready: true } : current,
@@ -163,18 +179,21 @@ export function ChatWorkspace({
           searchResults={searchResults}
           searchLoading={searchLoading}
           onSearchResultSelected={(result) => {
+            const conversation = getConversation(result.conversationId);
+            if (!conversation) {
+              setError(
+                "This search result's conversation is no longer available.",
+              );
+              return;
+            }
+
             setLatestScroll(null);
-            setFocusedMessageId(result.messageId);
+            setFocusedMessage(result);
             setSidebarMode("chats");
             setListSearchOpen(false);
 
             clearSearch();
-            const conversation = getConversation(result.conversationId);
-            if (conversation) {
-              void selectConversation(conversation);
-            } else {
-              console.log("converstion not found");
-            }
+            void selectConversation(conversation, result);
           }}
           listSearchOpen={listSearchOpen}
           onSearchToggle={() => {
@@ -190,15 +209,21 @@ export function ChatWorkspace({
         <ChatWindow
           conversation={selectedConversation}
           messages={selectedMessages}
+          messagePagingControls={messagePagingControls}
           currentUserId={currentUserId}
           onSendMessage={async (content) => {
             const message = await sendMessage(content);
-            if (message) {
-              setLatestScroll({
-                conversationId: message.conversationId,
-                ready: true,
-              });
+            if (!message) {
+              return;
             }
+            if (messagePagingControls.hasNewer && selectedConversation) {
+              await openLatestConversation(selectedConversation);
+              return;
+            }
+            setLatestScroll({
+              conversationId: message.conversationId,
+              ready: true,
+            });
           }}
           onAddPeople={() => {
             setPickerMode("add");
@@ -217,7 +242,11 @@ export function ChatWorkspace({
             currentUserId,
             blockedByUserId,
           )}
-          focusMessageId={focusedMessageId}
+          focusedMessage={
+            focusedMessage?.conversationId === selectedConversationId
+              ? focusedMessage
+              : null
+          }
           scrollToLatest={
             latestScroll?.ready &&
             latestScroll.conversationId === selectedConversationId

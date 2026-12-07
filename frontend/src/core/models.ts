@@ -74,6 +74,7 @@ export interface MessagePage {
   messages: ChatMessage[];
   hasMore: boolean;
   nextAfterSequence: number | null;
+  nextBeforeSequence: number | null;
 }
 
 export interface UserSummary {
@@ -108,4 +109,46 @@ export interface ReceiptResponse {
   deliveredAt: string | null;
   readAt: string | null;
   receiptState: ReceiptState | null;
+}
+
+export interface MessagePagingControls {
+  hasOlder: boolean;
+  hasNewer: boolean;
+  loading: MessagePageLoading;
+  loadOlder: () => void;
+  loadNewer: () => void;
+}
+
+export type MessagePageLoading = "older" | "newer" | "search" | null;
+
+export interface MessagePagingState {
+  nextBeforeSequence: number | null;
+  nextAfterSequence: number | null;
+  loading: MessagePageLoading;
+  loaded: boolean;
+}
+
+export interface LoadMessagePageOptions {
+  beforeSequence?: number;
+  afterSequence?: number;
+  target?: MessageSearchResult;
+
+  // The optional signal lets the caller cancel the fetch.
+  signal?: AbortSignal;
+}
+
+export interface MessagePageRequest {
+  token: symbol;
+  messagesAtStart: ReadonlyMap<string, ChatMessage>;
+  requestedOlder: boolean;
+  requestedNewer: boolean;
+}
+
+export interface MergeMessagePageOptions {
+  pageMessages: ChatMessage[];
+  cachedMessages: ChatMessage[];
+  messagesAtStart: ReadonlyMap<string, ChatMessage>;
+  keepExistingMessages: boolean;
+  keepCachedMessagesAfterPage: boolean;
+  hiddenAfterSequence: number;
 }
